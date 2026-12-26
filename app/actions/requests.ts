@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { alertNewMessage } from "@/lib/push";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { RequestStatus } from "@/types";
 
@@ -66,7 +68,7 @@ export async function startRequest(
     return { ok: false, reason: "error", message: friendly(error?.message ?? "Couldn't start the request.") };
   }
 
-  const { error: msgError } = await supabase.rpc("send_request_message", {
+  const { data: messageId, error: msgError } = await supabase.rpc("send_request_message", {
     p_request_id: requestId,
     p_body: body,
   });
@@ -77,6 +79,7 @@ export async function startRequest(
     return { ok: false, reason: "error", message: friendly(msgError.message) };
   }
 
+  after(() => alertNewMessage(messageId));
   revalidatePath("/requests");
   return { ok: true, requestId };
 }
@@ -93,11 +96,13 @@ export async function sendMessage(requestId: string, body: string): Promise<Requ
     return { ok: false, reason: "error", message: "Messages are 1–1000 characters." };
   }
 
-  const { error } = await supabase.rpc("send_request_message", {
+  const { data: messageId, error } = await supabase.rpc("send_request_message", {
     p_request_id: requestId,
     p_body: trimmed,
   });
   if (error) return { ok: false, reason: "error", message: friendly(error.message) };
+
+  after(() => alertNewMessage(messageId));
 
   revalidatePath(`/requests/${requestId}`);
   revalidatePath("/requests");

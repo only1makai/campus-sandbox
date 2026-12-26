@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { markRequestRead } from "@/app/actions/alerts";
+import { useUnread } from "@/components/UnreadProvider";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import type { RequestMessage, RequestStatus } from "@/types";
 import type { RequestMessageRow } from "@/types/supabase";
@@ -27,6 +29,7 @@ export default function ChatMessages({
   history: RequestMessage[];
 }) {
   const router = useRouter();
+  const { refreshUnread } = useUnread();
   const [live, setLive] = useState<RequestMessage[]>([]);
   const [reconnecting, setReconnecting] = useState(false);
   const opened = useRef(false);
@@ -95,6 +98,19 @@ export default function ChatMessages({
     if (!opened.current || lastIsMine || nearEnd) window.scrollTo(0, scrollHeight);
     opened.current = true;
   }, [lastId, lastIsMine, status]);
+
+  // Read means it was on screen: a chat left open in a background tab still
+  // counts as unread, so the alert goes out.
+  useEffect(() => {
+    if (!lastId) return;
+    const markRead = () => {
+      if (document.visibilityState !== "visible") return;
+      markRequestRead(requestId, lastId).then(refreshUnread, () => {});
+    };
+    markRead();
+    document.addEventListener("visibilitychange", markRead);
+    return () => document.removeEventListener("visibilitychange", markRead);
+  }, [requestId, lastId, refreshUnread]);
 
   return (
     <div className="mt-3 flex flex-1 flex-col gap-2">

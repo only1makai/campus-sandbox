@@ -399,7 +399,7 @@ type RequestListRow = RequestRow & {
   request_messages: { count: number }[];
 };
 
-function toRequestSummary(row: RequestListRow, userId: string): RequestSummary {
+function toRequestSummary(row: RequestListRow, userId: string, unread: number): RequestSummary {
   const role: RequestRole = row.buyer_id === userId ? "buyer" : "seller";
   const counterpartRow = role === "buyer" ? row.seller : row.buyer;
   return {
@@ -415,7 +415,21 @@ function toRequestSummary(row: RequestListRow, userId: string): RequestSummary {
     status: row.status,
     lastActivityAt: row.last_activity_at,
     messageCount: row.request_messages?.[0]?.count ?? 0,
+    unread,
   };
+}
+
+/** Unread messages per chat for the signed-in student; chats with none are absent.
+ *  Empty on failure: a missing badge shouldn't take the inbox down with it. */
+export async function fetchUnreadCounts(): Promise<Map<string, number>> {
+  if (envMissing()) return new Map();
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("unread_counts");
+  if (error) {
+    console.warn("[queries] unread_counts failed:", error.message);
+    return new Map();
+  }
+  return new Map(data.map((row) => [row.request_id, row.unread]));
 }
 
 /** The viewer's own request threads (as buyer OR seller), most-recent first. */
@@ -423,15 +437,20 @@ export async function fetchMyRequests(userId: string): Promise<RequestSummary[]>
   if (envMissing()) return [];
 
   const supabase = await supabaseServer();
-  const { data, error } = await supabase
-    .from("requests")
-    .select(
-      "*, post:posts!requests_post_id_fkey(id,title,type), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*), request_messages(count)",
-    )
-    .order("last_activity_at", { ascending: false });
+  const [{ data, error }, unread] = await Promise.all([
+    supabase
+      .from("requests")
+      .select(
+        "*, post:posts!requests_post_id_fkey(id,title,type), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*), request_messages(count)",
+      )
+      .order("last_activity_at", { ascending: false }),
+    fetchUnreadCounts(),
+  ]);
 
   if (error) throw new Error(`fetchMyRequests failed: ${error.message}`);
-  return (data as unknown as RequestListRow[]).map((row) => toRequestSummary(row, userId));
+  return (data as unknown as RequestListRow[]).map((row) =>
+    toRequestSummary(row, userId, unread.get(row.id) ?? 0),
+  );
 }
 
 /** Newest messages shown in a chat. Below PostgREST's 1000-row limit, which would

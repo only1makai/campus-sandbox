@@ -95,6 +95,23 @@ policy to every insert, so a third account that subscribes receives nothing.
 If the connection drops, messages still send and save, and the chat refreshes
 when it reconnects or when the student comes back to it.
 
+**Unread badges and alerts (migration `027`).** `request_reads` records how far
+each person has read in each chat, and `push_subscriptions` holds the address of
+each browser with alerts on. Both have RLS on with zero policies, so signed-in
+users reach them only through functions, and neither person can see whether the
+other has read a message.
+- **Badges:** the nav count comes from `unread_counts()`. It updates on page
+  changes, on returning to the app and once a minute. The inbox updates live.
+- **Alerts:** after a message is saved, `lib/push.ts` waits 4 seconds, then sends
+  a web push to the other person's devices unless they've read it. It uses the
+  service role, because a push address is private. The alert names the sender and
+  the listing, never the message, since a notification would outlive the chat.
+- **Setup:** needs `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
+  `SUPABASE_SERVICE_ROLE_KEY` on the server. Without the first two, chats work
+  and the option to turn on alerts is hidden.
+- **iPhone:** alerts work only after the student adds the site to their Home
+  Screen and opens it from there.
+
 ## C. Seller star ratings — profile-level credibility
 
 **Table** `seller_ratings` — `id, request_id (UNIQUE), rater_id, seller_id,

@@ -63,8 +63,9 @@ product (CAL-Links) will both read it. Keep it generic:
 ## Security conventions
 - NEVER print secret values (service_role key, DB password, anon key) in chat or output —
   names only when reporting on env vars.
-- `.env.local` holds exactly 4 vars: `NEXT_PUBLIC_SUPABASE_URL`,
-  `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`. Never commit
+- `.env.local` holds exactly 6 vars: `NEXT_PUBLIC_SUPABASE_URL`,
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`,
+  `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (chat alerts). Never commit
   it. `.env.local.example` is the safe-to-commit placeholder template — keep it in sync when
   vars change.
 - `lib/supabase.ts` and the server client are guarded with `import "server-only"` — preserve

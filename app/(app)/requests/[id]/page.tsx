@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/identity";
 import { CHAT_HISTORY_LIMIT, fetchMyRating, fetchRequestThread } from "@/lib/queries";
 import SellerBadge from "@/components/SellerBadge";
 import RequestStatusPill from "@/components/RequestStatusPill";
+import AlertsCard from "@/components/AlertsCard";
 import ChatMessages from "@/components/ChatMessages";
 import MessageComposer from "@/components/MessageComposer";
 import RequestActions from "@/components/RequestActions";
@@ -94,6 +95,8 @@ export default async function RequestThreadPage({
           ? "This chat is temporary. It clears after 14 days without a message, or 48 hours after the sale is done."
           : "This chat clears once it's been quiet for 48 hours."}
       </p>
+
+      {!closed && <AlertsCard promptOnly />}
 
       {/* seller actions on an open request */}
       {thread.myRole === "seller" && thread.status === "open" && (

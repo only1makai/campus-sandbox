@@ -2,8 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/identity";
 import { fetchMyRequests } from "@/lib/queries";
+import AlertsCard from "@/components/AlertsCard";
+import InboxLive from "@/components/InboxLive";
 import SellerBadge from "@/components/SellerBadge";
 import RequestStatusPill from "@/components/RequestStatusPill";
+import UnreadBadge from "@/components/UnreadBadge";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +29,8 @@ export default async function RequestsPage() {
         Your buyer and seller conversations. Chats clear 48 hours after a sale, or after
         14 quiet days.
       </p>
+      <InboxLive />
+      <AlertsCard />
 
       {requests.length === 0 ? (
         <div className="mt-10 rounded-card border-2 border-dashed border-border-soft bg-cream p-10 text-center">
@@ -62,6 +67,7 @@ export default async function RequestsPage() {
                     {r.role === "buyer" ? "You're buying" : "You're selling"}
                   </span>
                   <RequestStatusPill status={r.status} />
+                  <UnreadBadge count={r.unread} className="ml-auto" />
                 </div>
                 <p className="mt-1.5 truncate font-display text-card-title text-ink">
                   {r.post.title}

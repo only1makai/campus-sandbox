@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import UnreadBadge from "@/components/UnreadBadge";
+import { useUnread } from "@/components/UnreadProvider";
 import {
   Radar,
   Rocket,
@@ -21,11 +23,13 @@ function NavLink({
   icon,
   label,
   active,
+  badge = 0,
 }: {
   href: string;
   icon: React.ReactNode;
   label: string;
   active: boolean;
+  badge?: number;
 }) {
   return (
     <Link
@@ -36,6 +40,7 @@ function NavLink({
     >
       {icon}
       {label}
+      <UnreadBadge count={badge} className="ml-auto" />
     </Link>
   );
 }
@@ -54,6 +59,7 @@ function ComingSoonRow({ icon, label }: { icon: React.ReactNode; label: string }
 
 export default function Sidebar({ user }: { user: CurrentUser | null }) {
   const pathname = usePathname();
+  const { unread } = useUnread();
 
   return (
     <aside className="hidden w-64 shrink-0 flex-col gap-1 border-r-2 border-ink bg-paper px-3 py-6 md:flex">
@@ -98,6 +104,7 @@ export default function Sidebar({ user }: { user: CurrentUser | null }) {
             icon={<MessageSquare size={18} />}
             label="Requests"
             active={pathname.startsWith("/requests")}
+            badge={unread}
           />
           <ComingSoonRow icon={<Users size={18} />} label="Following" />
           <ComingSoonRow icon={<FlaskConical size={18} />} label="Testing" />
