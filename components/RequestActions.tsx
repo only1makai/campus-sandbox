@@ -8,9 +8,9 @@ import { setRequestStatus } from "@/app/actions/requests";
 import { tapPress, transitionFast } from "@/lib/motion";
 
 /**
- * Seller-only controls on an open request: mark fulfilled or decline. Either
- * participant is allowed by the RPC, but per the spec only the seller sees
- * these. Buyer sees the resulting state change on refresh.
+ * Seller-only controls on an open request: mark fulfilled or decline. The
+ * database rejects a buyer marking a request fulfilled (migration 024). Buyer
+ * sees the resulting state change on refresh.
  */
 export default function RequestActions({ requestId }: { requestId: string }) {
   const router = useRouter();

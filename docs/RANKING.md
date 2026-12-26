@@ -25,6 +25,9 @@ boost = 0                          when no active window
   so the post falls out of boosted state naturally once the capped
   `boost_expires_at` elapses. Bounds the collusion vector below to ~30 days of
   sustained boost per post rather than indefinite.
+- **One upvote per person per post (migration `024`)** — `record_upvote` ignores
+  a repeat from the same person. Repeats recorded before that migration are still
+  counted, because the ledger is append-only.
 - **Per-post only**: boost derives from `karma_ledger` rows whose
   `source_post_id` is this post. An author's other posts inherit nothing.
 - **Cosmetic karma** (`verified = false`: upvote +1 ledger rows, CTA +5) is

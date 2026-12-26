@@ -78,7 +78,9 @@ RLS, so the function — not a policy — is the write gate):
 - `send_request_message(request_id, body)` — sender must be a participant;
   bumps `last_activity_at`; the 20-cap trigger guards the count.
 - `update_request_status(request_id, status)` — either participant may set
-  open/fulfilled/declined; `expired` is system-only (cron).
+  open/declined, but **only the seller can set `fulfilled`** (trigger on
+  `requests`, migration `024`), so a buyer can't unlock their own rating;
+  `expired` is system-only (cron).
 
 ## C. Seller star ratings — profile-level credibility
 
