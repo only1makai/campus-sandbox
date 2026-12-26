@@ -14,6 +14,15 @@ const FALLBACK = "/";
 const ALLOWED_EXACT_OR_SUBPATH = ["/market", "/thrift", "/sell", "/ships", "/upvoted"];
 /** Sub-tree prefixes — a real segment must follow (e.g. "/u/sammy"). */
 const ALLOWED_SUBTREE = ["/u/"];
+/**
+ * Listing and request pages (owner-approved 2026-12-26), so a shared link
+ * survives sign-in. Matched as whole paths with a real id, not as prefixes.
+ */
+const UUID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+const ALLOWED_PAGES = [
+  new RegExp(`^/p/${UUID}$`, "i"),
+  new RegExp(`^/requests(?:/${UUID})?$`, "i"),
+];
 
 function isClean(path: string): boolean {
   if (!path.startsWith("/")) return false; // must be root-relative
@@ -35,7 +44,7 @@ function onAllowlist(path: string): boolean {
   if (ALLOWED_SUBTREE.some((p) => clean.startsWith(p) && clean.length > p.length)) {
     return true;
   }
-  return false;
+  return ALLOWED_PAGES.some((page) => page.test(clean));
 }
 
 /**

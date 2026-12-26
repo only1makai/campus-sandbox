@@ -47,7 +47,7 @@ export default function MessageComposer({
       const result = await sendMessage(requestId, body);
       if (!result.ok) {
         if (result.reason === "auth_required") {
-          router.push("/login");
+          router.push(`/login?next=/requests/${requestId}`);
           return;
         }
         setError(result.message ?? "Something went wrong.");

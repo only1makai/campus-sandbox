@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 import type { CurrentUser } from "@/types";
+import SignInLink from "@/components/SignInLink";
 
 function NavLink({
   href,
@@ -105,9 +106,7 @@ export default function Sidebar({ user }: { user: CurrentUser | null }) {
         </>
       ) : (
         <p className="px-3 text-meta text-text-faint">
-          <Link href="/login" className="font-semibold text-link-blue hover:underline">
-            Sign in
-          </Link>{" "}
+          <SignInLink className="font-semibold text-link-blue hover:underline" />{" "}
           to see your ships, upvotes, and more.
         </p>
       )}

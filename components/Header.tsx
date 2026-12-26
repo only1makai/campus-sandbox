@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import type { CurrentUser } from "@/types";
 import SearchInput from "@/components/SearchInput";
 import AccountMenu from "@/components/AccountMenu";
+import SignInLink from "@/components/SignInLink";
 
 export default function Header({ user }: { user: CurrentUser | null }) {
   return (
@@ -35,12 +36,7 @@ export default function Header({ user }: { user: CurrentUser | null }) {
         {user ? (
           <AccountMenu user={user} />
         ) : (
-          <Link
-            href="/login"
-            className="rounded-btn border-2 border-ink bg-gold px-4 py-1.5 text-meta font-semibold text-ink shadow-resting transition-shadow hover:shadow-elevated hover:bg-gold-hover"
-          >
-            Sign in
-          </Link>
+          <SignInLink className="rounded-btn border-2 border-ink bg-gold px-4 py-1.5 text-meta font-semibold text-ink shadow-resting transition-shadow hover:shadow-elevated hover:bg-gold-hover" />
         )}
       </div>
     </header>
