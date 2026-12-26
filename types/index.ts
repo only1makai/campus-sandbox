@@ -85,12 +85,13 @@ export type ThriftStatus = "available" | "sold" | "expired";
 export interface ThriftPost extends PostBase {
   type: "thrift";
   priceCents: number;
-  /** first tag doubles as the category */
-  category: string;
+  /** first tag doubles as the category; null when the seller didn't pick one */
+  category: string | null;
   status: ThriftStatus;
   statusLabel: string;
   bannerColor: SupportingColor;
-  locationLabel: string;
+  /** null when the seller didn't name a pickup spot */
+  locationLabel: string | null;
   tags: string[];
   /** end of the 21-day listing window; the feed hides listings past this */
   expiresAt?: string | null;

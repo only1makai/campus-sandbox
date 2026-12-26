@@ -6,7 +6,8 @@ function metaLine(post: Post): string {
   if (post.type === "app") {
     return `${post.platform === "ios" ? "iOS" : "Web"} · ${post.upvotes} upvotes · ${post.statusLabel}`;
   }
-  return `$${(post.priceCents / 100).toFixed(0)} · ${post.upvotes} upvotes · ${post.locationLabel}`;
+  const base = `$${(post.priceCents / 100).toFixed(0)} · ${post.upvotes} upvotes`;
+  return post.locationLabel ? `${base} · ${post.locationLabel}` : base;
 }
 
 /** Compact post rows, reused across the profile page, Your ships, and

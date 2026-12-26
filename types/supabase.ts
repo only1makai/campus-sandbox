@@ -264,8 +264,9 @@ export type Database = {
           p_title: string;
           p_description: string;
           p_price_cents: number;
-          p_category: string;
-          p_location: string;
+          /** thrift may omit category and location (migration 025) */
+          p_category: string | null;
+          p_location: string | null;
           p_banner_color: string;
           p_image_urls?: string[] | null;
           p_condition?: string | null;
