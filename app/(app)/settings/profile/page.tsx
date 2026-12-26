@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/lib/identity";
 import AvatarUpload from "@/components/AvatarUpload";
 import ProfileForm from "@/components/ProfileForm";
+import UnblockButton from "@/components/UnblockButton";
+import { fetchMyBlocks } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,7 @@ export default async function EditProfilePage() {
     );
   }
   const profile = user.profile;
+  const blocks = await fetchMyBlocks();
 
   return (
     <main className="mx-auto w-full max-w-lg flex-1 px-6 py-12">
@@ -45,6 +48,20 @@ export default async function EditProfilePage() {
       <div className="mt-6">
         <ProfileForm profile={profile} />
       </div>
+
+      {blocks.length > 0 && (
+        <section className="mt-8">
+          <h2 className="font-display text-heading text-ink">Blocked people</h2>
+          <ul className="mt-2 flex flex-col">
+            {blocks.map((b) => (
+              <li key={b.id} className="flex min-h-11 items-center justify-between gap-3">
+                <span className="min-w-0 truncate text-body text-ink">{b.name}</span>
+                <UnblockButton userId={b.id} name={b.name} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }

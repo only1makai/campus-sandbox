@@ -27,7 +27,7 @@ export default async function RequestsPage() {
       <h1 className="font-display text-display text-ink">Requests</h1>
       <p className="mt-1 text-body text-text-secondary">
         Your buyer and seller conversations. Chats clear 48 hours after a sale, or after
-        14 quiet days.
+        14 quiet days, unless they&apos;ve been reported.
       </p>
       <InboxLive />
       <AlertsCard />

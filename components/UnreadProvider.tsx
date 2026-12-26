@@ -5,8 +5,16 @@ import { usePathname } from "next/navigation";
 
 const POLL_MS = 60_000;
 
-const UnreadContext = createContext<{ unread: number; refreshUnread: () => void }>({
+type Unread = {
+  unread: number;
+  /** reports waiting for review; null unless the student is a moderator */
+  reports: number | null;
+  refreshUnread: () => void;
+};
+
+const UnreadContext = createContext<Unread>({
   unread: 0,
+  reports: null,
   refreshUnread: () => {},
 });
 
@@ -26,12 +34,17 @@ export default function UnreadProvider({
 }) {
   const pathname = usePathname();
   const [unread, setUnread] = useState(0);
+  const [reports, setReports] = useState<number | null>(null);
 
   const refreshUnread = useCallback(() => {
     if (!enabled || document.visibilityState !== "visible") return;
     fetch("/api/unread")
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => data && setUnread(data.unread))
+      .then((data) => {
+        if (!data) return;
+        setUnread(data.unread);
+        setReports(data.reports);
+      })
       .catch(() => {}); // offline: keep the last count
   }, [enabled]);
 
@@ -47,7 +60,9 @@ export default function UnreadProvider({
   }, [refreshUnread]);
 
   return (
-    <UnreadContext.Provider value={{ unread: enabled ? unread : 0, refreshUnread }}>
+    <UnreadContext.Provider
+      value={{ unread: enabled ? unread : 0, reports: enabled ? reports : null, refreshUnread }}
+    >
       {children}
     </UnreadContext.Provider>
   );

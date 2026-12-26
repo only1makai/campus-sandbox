@@ -347,6 +347,52 @@ export type Database = {
           auth: string;
         })[];
       };
+      block_user: { Args: { p_user_id: string }; Returns: undefined };
+      unblock_user: { Args: { p_user_id: string }; Returns: undefined };
+      my_blocks: {
+        Args: Record<string, never>;
+        Returns: { user_id: string; handle: string; display_name: string }[];
+      };
+      chat_safety: {
+        Args: { p_request_id: string };
+        Returns: { blocked_by_me: boolean; messaging_off: boolean; reported_by_me: boolean }[];
+      };
+      create_report: {
+        Args: {
+          p_reason: string;
+          p_details?: string | null;
+          p_request_id?: string | null;
+          p_post_id?: string | null;
+          p_user_id?: string | null;
+        };
+        Returns: string;
+      };
+      /** null unless the caller is a moderator */
+      open_report_count: { Args: Record<string, never>; Returns: number | null };
+      open_reports: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          reason: string;
+          details: string | null;
+          created_at: string;
+          reporter_handle: string | null;
+          reported_handle: string | null;
+          post_id: string | null;
+          post_title: string | null;
+          is_chat: boolean;
+        }[];
+      };
+      reported_chat: {
+        Args: { p_report_id: string };
+        Returns: { id: string; sender_handle: string; body: string; created_at: string }[];
+      };
+      resolve_report: { Args: { p_report_id: string }; Returns: undefined };
+      /** service role only */
+      moderator_targets: {
+        Args: Record<string, never>;
+        Returns: Pick<PushSubscriptionRow, "endpoint" | "p256dh" | "auth">[];
+      };
       mark_sold: { Args: { p_request_id: string }; Returns: string | null };
       rate_seller: { Args: { p_request_id: string; p_stars: number }; Returns: undefined };
       seller_rating_summary: { Args: { p_seller_id: string }; Returns: unknown };

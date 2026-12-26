@@ -2,8 +2,10 @@ import type {
   AppPost,
   AppStatus,
   Buyer,
+  ChatSafety,
   FilterTag,
   MarketPost,
+  OpenReport,
   Platform,
   Feedback,
   Post,
@@ -28,6 +30,7 @@ import type {
   RequestRow,
   ReviewRow,
 } from "@/types/supabase";
+import type { ReportReason } from "@/lib/reports";
 import type { FullSearch } from "@/lib/search";
 import { supabaseAnon } from "@/lib/supabase";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -706,4 +709,73 @@ export async function fetchSavedSearches(): Promise<(FullSearch & { id: string }
     minCents: s.min_cents,
     maxCents: s.max_cents,
   }));
+}
+
+// --- Blocks and reports (migration 030): internal tables, read through RPCs ---
+
+/** Block and report state for a chat the viewer is in. */
+export async function fetchChatSafety(requestId: string): Promise<ChatSafety> {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("chat_safety", { p_request_id: requestId });
+  if (error) throw new Error(`fetchChatSafety failed: ${error.message}`);
+  const row = data[0];
+  return {
+    blockedByMe: row?.blocked_by_me ?? false,
+    messagingOff: row?.messaging_off ?? false,
+    reportedByMe: row?.reported_by_me ?? false,
+  };
+}
+
+/** People the viewer has blocked, newest first. */
+export async function fetchMyBlocks(): Promise<{ id: string; name: string }[]> {
+  if (envMissing()) return [];
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("my_blocks");
+  if (error) throw new Error(`fetchMyBlocks failed: ${error.message}`);
+  return data.map((b) => ({ id: b.user_id, name: b.display_name.trim() || `@${b.handle}` }));
+}
+
+/** Reports waiting for review, or null when the viewer isn't a moderator. */
+export async function fetchOpenReportCount(): Promise<number | null> {
+  if (envMissing()) return null;
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("open_report_count");
+  if (error) {
+    console.warn("[queries] open_report_count failed:", error.message);
+    return null;
+  }
+  return data;
+}
+
+/** Moderators only: every open report, with the chat when one was reported. */
+export async function fetchOpenReports(): Promise<OpenReport[]> {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("open_reports");
+  if (error) throw new Error(`fetchOpenReports failed: ${error.message}`);
+
+  return Promise.all(
+    data.map(async (r) => {
+      let messages: OpenReport["messages"] = null;
+      if (r.is_chat) {
+        const chat = await supabase.rpc("reported_chat", { p_report_id: r.id });
+        if (chat.error) throw new Error(`fetchOpenReports (chat) failed: ${chat.error.message}`);
+        messages = chat.data.map((m) => ({
+          id: m.id,
+          senderHandle: m.sender_handle,
+          body: m.body,
+          createdAt: m.created_at,
+        }));
+      }
+      return {
+        id: r.id,
+        reason: r.reason as ReportReason,
+        details: r.details,
+        createdAt: r.created_at,
+        reporterHandle: r.reporter_handle,
+        reportedHandle: r.reported_handle,
+        post: r.post_id ? { id: r.post_id, title: r.post_title ?? "" } : null,
+        messages,
+      };
+    }),
+  );
 }

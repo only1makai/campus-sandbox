@@ -91,7 +91,7 @@ Core RPC/functions: `create_post()`, `create_request()`, `update_request_status(
 
 1. **Posts are never deleted.** No cron, job, or RPC deletes a `posts` row. Sold thrift is permanent sales history. Hide or expire posts by status. Never add a delete path.
 2. **`handle_new_user()` is shared identity and is not touched** for Sandbox-specific work.
-3. **Request messages are ephemeral.** The retention cron (`cleanup_expired_requests()`, migration 013) hard-deletes requests that are fulfilled/declined for more than 48h or idle for more than 14 days, cascading to messages. This is deliberate. Do not change what it deletes or when.
+3. **Request messages are ephemeral.** The retention cron (`cleanup_expired_requests()`, migration 013) hard-deletes requests that are fulfilled/declined for more than 48h or idle for more than 14 days, cascading to messages. The one exception, from the owner's December 26 plan: a chat with an unreviewed report is kept until it's reviewed (migration 030). This is deliberate. Do not change what it deletes or when.
 
 ---
 

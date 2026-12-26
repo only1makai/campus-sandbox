@@ -5,9 +5,10 @@ import AvatarUpload from "@/components/AvatarUpload";
 import ShippedList from "@/components/ShippedList";
 import RatingStars from "@/components/RatingStars";
 import ComingSoonChip from "@/components/ComingSoonChip";
+import SafetyActions from "@/components/SafetyActions";
 import StorefrontProfileBlock from "@/components/StorefrontProfileBlock";
 import { getCurrentUser, getProfileByHandle, getReputation } from "@/lib/identity";
-import { fetchBetasTested, fetchPostsByAuthor, fetchShopIdentity, getSellerRating } from "@/lib/queries";
+import { fetchBetasTested, fetchMyBlocks, fetchPostsByAuthor, fetchShopIdentity, getSellerRating } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,8 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
     fetchShopIdentity(profile.id),
   ]);
   const isOwn = currentUser?.id === profile.id;
+  const blocked =
+    currentUser && !isOwn ? (await fetchMyBlocks()).some((b) => b.id === profile.id) : false;
 
   const apps = posts.filter((p) => p.type === "app");
   const selling = posts.filter((p) => p.type === "shop" || p.type === "thrift");
@@ -189,6 +192,16 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
             </div>
             <ShippedList posts={selling} emptyLabel="Nothing for sale yet." />
           </>
+        )}
+
+        {currentUser && !isOwn && (
+          <div className="mt-6 border-t border-border-soft pt-2">
+            <SafetyActions
+              target={{ userId: profile.id }}
+              person={{ id: profile.id, name: profile.displayName?.trim() || `@${profile.handle}` }}
+              blocked={blocked}
+            />
+          </div>
         )}
       </div>
     </main>

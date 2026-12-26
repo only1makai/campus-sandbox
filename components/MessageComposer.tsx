@@ -8,26 +8,31 @@ import { sendMessage } from "@/app/actions/requests";
 import { tapPress, transitionFast } from "@/lib/motion";
 
 /**
- * Thread composer. Disabled when the request is closed (declined/expired). On
+ * Thread composer. Disabled when the request is closed (declined/expired) or either person blocked the other. On
  * success, refreshes the server component so the sender sees their message even
  * if the live connection is down.
  */
 export default function MessageComposer({
   requestId,
   closed,
+  blocked,
 }: {
   requestId: string;
   closed?: boolean;
+  /** either person blocked the other */
+  blocked?: boolean;
 }) {
   const router = useRouter();
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, startT] = useTransition();
 
-  if (closed) {
+  if (closed || blocked) {
     return (
       <p className="rounded-btn border-2 border-border-soft bg-cream px-3 py-2 text-meta text-text-secondary">
-        This request is closed — no more messages can be sent.
+        {closed
+          ? "This request is closed — no more messages can be sent."
+          : "You can't message each other."}
       </p>
     );
   }
