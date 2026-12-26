@@ -175,7 +175,8 @@ export default async function StudioPage() {
                 <div className="min-w-0">
                   <p className="truncate font-display text-card-title text-ink">{post.title}</p>
                   <p className="mt-0.5 text-meta text-text-secondary">
-                    ${(post.priceCents / 100).toFixed(post.priceCents % 100 ? 2 : 0)} · {post.category}
+                    ${(post.priceCents / 100).toFixed(post.priceCents % 100 ? 2 : 0)}
+                    {post.category && ` · ${post.category}`}
                     {post.soldAt && ` · sold ${new Date(post.soldAt).toLocaleDateString()}`}
                   </p>
                 </div>

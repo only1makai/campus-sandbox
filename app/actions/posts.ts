@@ -7,10 +7,11 @@ import { supabaseServer } from "@/lib/supabase/server";
 export type CreateListingInput = {
   type: "shop" | "thrift";
   title: string;
+  /** description, category and location are optional for thrift, required for shop */
   description: string;
   priceCents: number;
-  category: string;
-  location: string;
+  category: string | null;
+  location: string | null;
   bannerColor: string;
   /** ordered public URLs; element 0 is the card image (≤3 shop / ≤1 thrift) */
   imageUrls?: string[];
@@ -64,6 +65,7 @@ export async function createListing(input: CreateListingInput): Promise<CreateLi
     };
   }
 
+  revalidatePath("/");
   revalidatePath(input.type === "shop" ? "/market" : "/thrift");
   return { ok: true, id: data };
 }

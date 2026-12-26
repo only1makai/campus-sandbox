@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { ImagePlus, X, Star } from "lucide-react";
 import { uploadListingImage } from "@/app/actions/listing-images";
 import { downscaleImage } from "@/lib/image";
@@ -10,6 +10,7 @@ import { downscaleImage } from "@/lib/image";
  * "Make main" reorder); `max=1` → thrift single slot. Photos downscale on the
  * client (canvas, no dependency) before upload; upload happens here, before the
  * form submits, so a failed upload surfaces inline and never crashes the page.
+ * `onBusyChange` lets the form hold its submit while a photo is still uploading.
  * `value` is the ordered list of public URLs — element 0 is the card image.
  */
 export default function ListingImageUploader({
@@ -17,16 +18,22 @@ export default function ListingImageUploader({
   token,
   value,
   onChange,
+  onBusyChange,
 }: {
   max: number;
   token: string;
   value: string[];
   onChange: (urls: string[]) => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, startT] = useTransition();
   const multi = max > 1;
+  // the single slot is the lead field of the quick form, so it gets a full-width tile
+  const tile = multi ? "h-24 w-24" : "aspect-[2/1] w-full";
+
+  useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
 
   const pick = (file: File) => {
     setError(null);
@@ -54,9 +61,11 @@ export default function ListingImageUploader({
         <span className="text-meta font-semibold text-ink">
           {multi ? "Photos" : "Photo"}
         </span>
-        <span className="text-meta text-text-faint">
-          {multi ? `Photo 1 is your card image · ${value.length}/${max}` : "Thrift is single-image — one quick photo"}
-        </span>
+        {multi && (
+          <span className="text-meta text-text-faint">
+            Photo 1 is your card image · {value.length}/{max}
+          </span>
+        )}
       </div>
 
       {/* Render `max` cells so the multi (shop) capacity is visible up front —
@@ -69,10 +78,10 @@ export default function ListingImageUploader({
             return (
               <div
                 key={url}
-                className="relative h-24 w-24 overflow-hidden rounded-chip border-2 border-ink shadow-resting"
+                className={`relative ${tile} overflow-hidden rounded-chip border-2 border-ink shadow-resting`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- Supabase Storage public URL */}
-                <img src={url} alt={`Listing photo ${i + 1}`} className="h-full w-full object-cover" />
+                <img src={url} alt={`Listing photo ${i + 1}`} className={`h-full w-full ${multi ? "object-cover" : "bg-cream object-contain"}`} />
                 {multi && i === 0 && (
                   <span className="absolute left-1 top-1 rounded-full border border-ink bg-gold px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink">
                     Main
@@ -82,9 +91,11 @@ export default function ListingImageUploader({
                   type="button"
                   onClick={() => removeAt(i)}
                   aria-label={`Remove photo ${i + 1}`}
-                  className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full border border-ink bg-card text-ink shadow-resting hover:bg-tomato hover:text-white"
+                  className={`absolute flex items-center justify-center rounded-full border border-ink bg-card text-ink shadow-resting hover:bg-tomato hover:text-white ${
+                    multi ? "right-1 top-1 h-5 w-5" : "right-2 top-2 h-9 w-9"
+                  }`}
                 >
-                  <X size={12} />
+                  <X size={multi ? 12 : 18} />
                 </button>
                 {multi && i > 0 && (
                   <button
@@ -104,10 +115,10 @@ export default function ListingImageUploader({
               type="button"
               disabled={busy}
               onClick={() => inputRef.current?.click()}
-              className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-chip border-2 border-dashed border-ink/40 bg-cream text-text-secondary transition-colors hover:border-ink hover:text-ink disabled:opacity-60"
+              className={`flex ${tile} flex-col items-center justify-center gap-1 rounded-chip border-2 border-dashed border-ink/40 bg-cream text-text-secondary transition-colors hover:border-ink hover:text-ink disabled:opacity-60`}
             >
-              <ImagePlus size={20} />
-              <span className="text-[11px] font-semibold">{busy ? "Adding…" : "Add photo"}</span>
+              <ImagePlus size={multi ? 20 : 32} />
+              <span className={`${multi ? "text-[11px]" : "text-body"} font-semibold`}>{busy ? "Adding…" : "Add photo"}</span>
             </button>
           );
         })}

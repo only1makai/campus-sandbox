@@ -63,7 +63,7 @@ export default function Landing({
         title="Shop student-made"
         supporting="Ceramics, stickers, secondhand finds — bought and sold by Slugs on campus."
         ctaLabel="Enter the Marketplace →"
-        ctaHref={dest("/market")}
+        ctaHref={dest("/")}
       >
         {market.length > 0 && (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -86,7 +86,7 @@ export default function Landing({
         title="Test what's next"
         supporting="Apps shipped by student builders, looking for their first testers."
         ctaLabel="Browse the Beta Board →"
-        ctaHref={dest("/")}
+        ctaHref={dest("/beta")}
       >
         {apps.length > 0 && (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">

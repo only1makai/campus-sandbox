@@ -50,6 +50,21 @@ seeded makers plus the Session-7 "Loop Threads: Scarf Run" ranking-test post
 - `ranked_posts` was recreated (DROP+CREATE) so its `select p.*` now also
   surfaces `expires_at`; the score formula is byte-identical to migration `006`.
 
+### Home feed and search
+
+The app opens on `/`, one feed of everything for sale: shop and thrift together,
+**newest first with no sort control**. Because it mixes in thrift, it reads the
+base `posts` table (`fetchForSale`), never `ranked_posts`. Statuses are
+allowlisted, so sold, sold-out and expired listings stay out. The ranked shop
+order still exists, on Storefronts (`/market`) only. Beta Board is at `/beta`.
+
+Search (`lib/search.ts`) covers titles, descriptions, categories, sellers and
+Beta Board apps, and reads prices out of the text, so "PS5 under $300" is one
+search. The limit is inclusive: a $300 listing matches. Search and filters only
+hide listings; they never reorder them. All of it runs in the browser over the
+loaded feed, which Supabase caps at 1,000 rows by default. Move it into the query
+before the feed gets near that.
+
 ## B. Request system — ephemeral buyer↔seller contact
 
 Works on **both** shop and thrift posts.
@@ -194,7 +209,7 @@ through the existing RPCs + new query accessors only.
 | `/thrift` | Thrift feed. **Newest-first, no sort control** (fixed non-interactive pill). Sold = faded + "No longer available"; expired dropped; ≤2-days-left urgent (tomato) chip. Seller stars shown (display-only). | loading skeleton, honest empty ("Nothing in Thrift right now" → Sell), error |
 | `/requests` | The viewer's own threads (buyer∪seller, role-labelled). Auth-gated. | loading, empty, error |
 | `/requests/[id]` | Thread: messages, composer, `n/20` count indicator, status pill, ephemerality note. Seller: mark fulfilled / decline. Buyer (fulfilled): rating prompt. Non-participant → "Request not found" (RLS zero-rows). | not-found/denied, closed/at-cap composer, error |
-| `/sell` | Post-creation picker (shop vs thrift, consequences in copy) → real `SellForm` (Session 13d). Submit → `create_post` RPC → redirect to `/market` or `/thrift`. | field validation inline, rate-limit + generic error |
+| `/sell` | Opens on the quick thrift form (photo, price, name; other fields under "Add details"), with a link to the storefront form. Submit → `create_post` RPC → redirect to `/market` or `/thrift`. | field validation inline, rate-limit + generic error |
 
 New accessors (`lib/queries.ts`): `fetchThriftFeed` (available+sold, drops expired), `fetchSellerRatings` (batch), `fetchMyRequests`, `fetchRequestThread`, `fetchMyRating` (all `supabaseServer`, participant/rater-only). Actions (`app/actions/requests.ts`): `startRequest`, `sendMessage`, `setRequestStatus`, `rateSeller`, `markThriftSold`. Shared components: `RatingStars`, `SellerBadge`, `RequestButton`, `MessageComposer`, `RequestActions`, `RequestStatusPill`, `RatingPrompt`, `MarkSoldButton`, `MobileNav`, `FeedSkeleton`.
 
@@ -310,6 +325,20 @@ posts must stay exempt, per CLAUDE.md's data-permanence rule). Noted, not built.
   normalization step.
 - **Share link.** The `/p/[id]` detail shell has a copy-link button (both the
   intercepted overlay and the bare direct-link state); no backend.
+
+## F. Three-tap listing (migration 025)
+
+A thrift post needs only a **title and price**; the photo leads the form and is
+encouraged, but not enforced. Description, category, condition and pickup location are
+optional for thrift. Omitted values are stored as `''` / `tags = '{}'` / `null`, and the
+UI renders nothing for them. **No category is ever picked for the seller**, in the form
+or in the database. Shop requirements are unchanged, though its form no longer
+preselects the first category.
+
+Thrift categories are now: furniture, electronics, gaming, textbooks, clothing, kitchen,
+decor, posters, bikes, outdoor gear, tickets, other. Section D's thrift category and
+location rules and section E's thrift description minimum are superseded by this one.
+The 5 posts per 24h limit is unchanged.
 
 ## Demo posts (Session 13e)
 

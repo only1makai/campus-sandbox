@@ -11,6 +11,7 @@ import {
   Users,
   FlaskConical,
   Bookmark,
+  ShoppingBag,
   Store,
   Tag,
   MessageSquare,
@@ -63,11 +64,16 @@ export default function Sidebar({ user }: { user: CurrentUser | null }) {
 
   return (
     <aside className="hidden w-64 shrink-0 flex-col gap-1 border-r-2 border-ink bg-paper px-3 py-6 md:flex">
-      <NavLink href="/" icon={<Radar size={18} />} label="Beta Board" active={pathname === "/"} />
+      <NavLink
+        href="/"
+        icon={<ShoppingBag size={18} />}
+        label="Marketplace"
+        active={pathname === "/"}
+      />
       <NavLink
         href="/market"
         icon={<Store size={18} />}
-        label="Marketplace"
+        label="Storefronts"
         active={pathname === "/market"}
       />
       <NavLink
@@ -75,6 +81,12 @@ export default function Sidebar({ user }: { user: CurrentUser | null }) {
         icon={<Tag size={18} />}
         label="Thrift"
         active={pathname === "/thrift"}
+      />
+      <NavLink
+        href="/beta"
+        icon={<Radar size={18} />}
+        label="Beta Board"
+        active={pathname === "/beta"}
       />
 
       <div className="my-3 border-t border-border-soft" />

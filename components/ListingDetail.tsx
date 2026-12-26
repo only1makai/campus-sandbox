@@ -43,7 +43,7 @@ export default function ListingDetail({ data }: { data: ListingDetailData }) {
         </div>
 
         {/* meta row */}
-        <div className="flex flex-wrap items-center gap-2 text-meta text-text-secondary">
+        <div className="flex flex-wrap items-center gap-2 text-meta text-text-secondary empty:hidden">
           {post.type === "app" ? (
             <>
               <span className="flex items-center gap-1 rounded-full border border-ink bg-card px-2.5 py-0.5 text-ink">
@@ -56,22 +56,28 @@ export default function ListingDetail({ data }: { data: ListingDetailData }) {
             </>
           ) : (
             <>
-              <span className="rounded-full border border-ink bg-cream px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink">
-                {post.category}
-              </span>
+              {post.category && (
+                <span className="rounded-full border border-ink bg-cream px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink">
+                  {post.category}
+                </span>
+              )}
               {post.type === "thrift" && <ConditionBadge condition={post.condition} />}
               {post.type === "thrift" && post.status === "sold" && (
                 <span className="rounded-full bg-ink px-2.5 py-0.5 font-semibold text-paper">Sold</span>
               )}
-              <span className="flex items-center gap-1">
-                <MapPin size={13} /> {post.locationLabel}
-              </span>
+              {post.locationLabel && (
+                <span className="flex items-center gap-1">
+                  <MapPin size={13} /> {post.locationLabel}
+                </span>
+              )}
             </>
           )}
         </div>
 
         {/* full, uncapped description */}
-        <p className="whitespace-pre-wrap text-body text-ink">{post.description}</p>
+        {post.description && (
+          <p className="whitespace-pre-wrap text-body text-ink">{post.description}</p>
+        )}
 
         <hr className="border-border-soft" />
 

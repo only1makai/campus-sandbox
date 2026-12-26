@@ -72,7 +72,9 @@ export default function MakerCard({
   const daysLeft = isThrift && !isSold ? daysUntil(product.expiresAt) : null;
   const urgent = daysLeft !== null && daysLeft <= 2;
   const price = `$${(product.priceCents / 100).toFixed(product.priceCents % 100 ? 2 : 0)}`;
-  const category = (product.category ?? "goods").toUpperCase();
+  // thrift sellers can skip the category: no chip, and the color block falls back
+  // to the title's initial (same as the detail view)
+  const category = product.category?.toUpperCase() ?? null;
   const cardImage = product.imageUrls?.[0];
   const hasPhoto = !!cardImage;
 
@@ -138,14 +140,20 @@ export default function MakerCard({
           // eslint-disable-next-line @next/next/no-img-element -- Supabase Storage public URL
           <img src={cardImage} alt={product.title} className="absolute inset-0 h-full w-full object-cover" />
         ) : (
-          <span className="text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/60">
-            {category}
+          <span
+            className={
+              category
+                ? "text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/60"
+                : "font-display text-heading uppercase text-ink/60"
+            }
+          >
+            {category ?? product.title[0]}
           </span>
         )}
 
         {/* category chip sits on the photo (top-right; no photo already shows the
             centered label). Clear of the time chip (top-left) and price (bottom). */}
-        {hasPhoto && (
+        {hasPhoto && category && (
           <span className="absolute right-2 top-2 rounded-full border border-ink bg-card/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink">
             {category}
           </span>
