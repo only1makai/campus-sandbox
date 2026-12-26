@@ -3,8 +3,9 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { SendHorizontal } from "lucide-react";
+import { MapPin, SendHorizontal } from "lucide-react";
 import { sendMessage } from "@/app/actions/requests";
+import MeetupSpots from "@/components/MeetupSpots";
 import { tapPress, transitionFast } from "@/lib/motion";
 
 /**
@@ -24,6 +25,7 @@ export default function MessageComposer({
 }) {
   const router = useRouter();
   const [body, setBody] = useState("");
+  const [showSpots, setShowSpots] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, startT] = useTransition();
 
@@ -54,6 +56,12 @@ export default function MessageComposer({
     });
   };
 
+  // Adds to whatever is already typed, and never sends by itself.
+  const suggest = (spot: string) => {
+    setBody((typed) => `${typed.trimEnd()} Want to meet outside ${spot}?`.trimStart().slice(0, 1000));
+    setShowSpots(false);
+  };
+
   return (
     <form
       className="flex flex-col gap-2"
@@ -67,6 +75,15 @@ export default function MessageComposer({
           {error}
         </p>
       )}
+      <button
+        type="button"
+        aria-expanded={showSpots}
+        onClick={() => setShowSpots((open) => !open)}
+        className="-my-1 flex min-h-11 items-center gap-1 self-start text-meta font-semibold text-link-blue hover:underline"
+      >
+        <MapPin size={14} /> {showSpots ? "Hide meetup spots" : "Suggest a meetup spot"}
+      </button>
+      {showSpots && <MeetupSpots onPick={suggest} />}
       <div className="flex items-end gap-2">
         <textarea
           value={body}

@@ -10,6 +10,7 @@ import { FILL } from "@/lib/colors";
 import { tapPress, transitionFast } from "@/lib/motion";
 import ListingImageUploader from "@/components/ListingImageUploader";
 import ConditionSelect from "@/components/ConditionSelect";
+import MeetupSpots from "@/components/MeetupSpots";
 
 /** Category allowlists mirror create_post (migration 025) exactly. */
 const CATEGORIES: Record<"shop" | "thrift", string[]> = {
@@ -214,15 +215,18 @@ export default function SellForm({ type }: { type: "shop" | "thrift" }) {
   );
 
   const locationField = (
-    <Field label={quick ? "Pickup location" : "Pickup / location"} error={fieldErr.location}>
-      <input
-        className={inputClass}
-        value={location}
-        maxLength={60}
-        onChange={(e) => edit("location", setLocation)(e.target.value)}
-        placeholder="e.g. Quarry Plaza"
-      />
-    </Field>
+    <div className="flex flex-col gap-2">
+      <Field label={quick ? "Pickup location" : "Pickup / location"} error={fieldErr.location}>
+        <input
+          className={inputClass}
+          value={location}
+          maxLength={60}
+          onChange={(e) => edit("location", setLocation)(e.target.value)}
+          placeholder="e.g. McHenry Library"
+        />
+      </Field>
+      <MeetupSpots picked={location} onPick={edit("location", setLocation)} />
+    </div>
   );
 
   const colorField = (
@@ -277,10 +281,8 @@ export default function SellForm({ type }: { type: "shop" | "thrift" }) {
             <div className="flex flex-col gap-4">
               {descriptionField}
               <ConditionSelect value={condition} onChange={setCondition} />
-              <div className="grid gap-4 sm:grid-cols-2">
-                {categoryField}
-                {locationField}
-              </div>
+              {categoryField}
+              {locationField}
             </div>
           )}
         </>

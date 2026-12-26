@@ -17,6 +17,8 @@ import MessageComposer from "@/components/MessageComposer";
 import RequestActions from "@/components/RequestActions";
 import RatingPrompt from "@/components/RatingPrompt";
 import SafetyActions from "@/components/SafetyActions";
+import TestFirstNote from "@/components/TestFirstNote";
+import { shouldTestFirst } from "@/lib/meetup";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +97,12 @@ export default async function RequestThreadPage({
         blocked={safety.blockedByMe}
         canReportSale={thread.myRole === "buyer" && thread.status === "open"}
       />
+
+      {thread.myRole === "buyer" &&
+        thread.status === "open" &&
+        !thread.post.sold &&
+        !safety.messagingOff &&
+        shouldTestFirst(thread.post) && <TestFirstNote />}
 
       {thread.messages.length === CHAT_HISTORY_LIMIT && (
         <p className="mt-1 text-meta text-text-faint">

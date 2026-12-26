@@ -429,7 +429,13 @@ export async function fetchSellerRatings(
 // not-found.
 
 type RequestListRow = RequestRow & {
-  post: { id: string; title: string; type: string; status: string | null } | null;
+  post: {
+    id: string;
+    title: string;
+    type: string;
+    status: string | null;
+    tags: string[] | null;
+  } | null;
   buyer: ProfileRow | null;
   seller: ProfileRow | null;
   request_messages: { count: number }[];
@@ -445,6 +451,7 @@ function toRequestSummary(row: RequestListRow, userId: string, unread: number): 
       title: row.post?.title ?? "(listing removed)",
       type: (row.post?.type ?? "shop") as RequestSummary["post"]["type"],
       sold: row.post?.status === "sold",
+      category: row.post?.tags?.[0] ?? null,
     },
     // counterpart should always exist (FKs are NOT NULL); fall back defensively.
     counterpart: toProfile(counterpartRow as ProfileRow),
@@ -478,7 +485,7 @@ export async function fetchMyRequests(userId: string): Promise<RequestSummary[]>
     supabase
       .from("requests")
       .select(
-        "*, post:posts!requests_post_id_fkey(id,title,type,status), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*), request_messages(count)",
+        "*, post:posts!requests_post_id_fkey(id,title,type,status,tags), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*), request_messages(count)",
       )
       .order("last_activity_at", { ascending: false }),
     fetchUnreadCounts(),
@@ -509,7 +516,7 @@ export async function fetchRequestThread(
   const { data: reqRow, error: reqError } = await supabase
     .from("requests")
     .select(
-      "*, post:posts!requests_post_id_fkey(id,title,type,status), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*)",
+      "*, post:posts!requests_post_id_fkey(id,title,type,status,tags), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*)",
     )
     .eq("id", requestId)
     .maybeSingle();
@@ -543,6 +550,7 @@ export async function fetchRequestThread(
       title: row.post?.title ?? "(listing removed)",
       type: (row.post?.type ?? "shop") as RequestThread["post"]["type"],
       sold: row.post?.status === "sold",
+      category: row.post?.tags?.[0] ?? null,
     },
     buyer: toProfile(row.buyer as ProfileRow),
     seller: toProfile(row.seller as ProfileRow),

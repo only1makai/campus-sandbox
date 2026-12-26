@@ -11,6 +11,8 @@ import MarkSoldButton from "@/components/MarkSoldButton";
 import TesterActions from "@/components/TesterActions";
 import ShareButton from "@/components/ShareButton";
 import SafetyActions from "@/components/SafetyActions";
+import TestFirstNote from "@/components/TestFirstNote";
+import { shouldTestFirst } from "@/lib/meetup";
 
 /**
  * The universal detail shell — one content layout for all three post types,
@@ -108,6 +110,12 @@ export default function ListingDetail({ data }: { data: ListingDetailData }) {
             </Link>
           )}
         </div>
+
+        {post.type === "thrift" &&
+          post.status === "available" &&
+          !isOwn &&
+          !post.isDemo &&
+          shouldTestFirst(post) && <TestFirstNote />}
 
         {/* one primary action */}
         <div>{renderAction()}</div>
