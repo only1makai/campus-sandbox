@@ -35,6 +35,7 @@ export default function AppCard({
   readOnly = false,
   currentUserId,
   joined = false,
+  initialUpvoted = false,
 }: {
   app: AppPost;
   isAuthed: boolean;
@@ -44,9 +45,11 @@ export default function AppCard({
   currentUserId?: string;
   /** Has the viewer already joined this app's beta as a tester? */
   joined?: boolean;
+  /** Has the viewer already upvoted this app? One upvote per person counts. */
+  initialUpvoted?: boolean;
 }) {
   const router = useRouter();
-  const [upvoted, setUpvoted] = useState(false);
+  const [upvoted, setUpvoted] = useState(initialUpvoted);
   const [count, setCount] = useState(app.upvotes);
   const [stickerKey, setStickerKey] = useState(0);
 
@@ -74,6 +77,9 @@ export default function AppCard({
         setCount((c) => c - 1);
         if (result.reason === "auth_required") router.push("/login");
         else console.error("[karma] upvote persist failed:", result.message);
+      } else if (result.upvotes !== undefined) {
+        // The server's count wins: a repeat upvote from a stale tab adds nothing.
+        setCount(result.upvotes);
       }
     });
   };

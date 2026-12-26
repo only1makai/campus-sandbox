@@ -20,14 +20,18 @@ export default function BetaBoard({
   isAuthed,
   currentUserId,
   joinedIds = [],
+  upvotedIds = [],
 }: {
   apps: AppPost[];
   isAuthed: boolean;
   currentUserId?: string;
   /** post ids the viewer has joined as a tester */
   joinedIds?: string[];
+  /** post ids the viewer has already upvoted */
+  upvotedIds?: string[];
 }) {
   const joinedSet = new Set(joinedIds);
+  const upvotedSet = new Set(upvotedIds);
   const [active, setActive] = useState<FilterTag | "all">("all");
   const query = (useSearchParams().get("q") ?? "").trim().toLowerCase();
 
@@ -90,6 +94,7 @@ export default function BetaBoard({
               isAuthed={isAuthed}
               currentUserId={currentUserId}
               joined={joinedSet.has(app.id)}
+              initialUpvoted={upvotedSet.has(app.id)}
             />
           ))}
         </AnimatePresence>

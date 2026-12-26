@@ -79,7 +79,9 @@ RLS, so the function — not a policy — is the write gate):
 - `send_request_message(request_id, body)` — sender must be a participant;
   bumps `last_activity_at`; the speed-limit trigger guards the rate.
 - `update_request_status(request_id, status)` — either participant may set
-  open/fulfilled/declined; `expired` is system-only (cron).
+  open/declined, but **only the seller can set `fulfilled`** (trigger on
+  `requests`, migration `024`), so a buyer can't unlock their own rating;
+  `expired` is system-only (cron).
 
 **Live messages (migration `026`).** The chat no longer has a message counter;
 it says when it clears instead. `request_messages` is in the

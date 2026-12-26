@@ -267,30 +267,33 @@ export async function fetchPostsByAuthor(authorId: string): Promise<Post[]> {
 }
 
 /**
- * Posts one user has upvoted, for the "Upvoted" personal view. karma_ledger
- * has no anon read surface — only a narrow self-read RLS policy
- * (auth.uid() = actor_id, migration 008) — so this MUST run through the
- * session-scoped server client, not supabaseAnon(), or RLS silently
- * returns zero rows.
+ * Post ids one user has upvoted. karma_ledger has no anon read surface — only a
+ * narrow self-read RLS policy (auth.uid() = actor_id, migration 008) — so this
+ * MUST run through the session-scoped server client, not supabaseAnon(), or RLS
+ * silently returns zero rows. Deduped because the ledger can hold repeat
+ * upvotes from before migration 024.
  */
-export async function fetchUpvotedPosts(actorId: string): Promise<Post[]> {
+export async function fetchUpvotedPostIds(actorId: string): Promise<string[]> {
   if (envMissing()) return [];
 
   const supabase = await supabaseServer();
-  const { data: ledgerRows, error: ledgerError } = await supabase
+  const { data, error } = await supabase
     .from("karma_ledger")
     .select("source_post_id")
     .eq("actor_id", actorId)
     .eq("action", "upvote_received");
-  if (ledgerError) throw new Error(`fetchUpvotedPosts (ledger) failed: ${ledgerError.message}`);
+  if (error) throw new Error(`fetchUpvotedPostIds failed: ${error.message}`);
 
-  const postIds = [
+  return [
     ...new Set(
-      (ledgerRows ?? [])
-        .map((r) => r.source_post_id)
-        .filter((id): id is string => id !== null),
+      (data ?? []).map((r) => r.source_post_id).filter((id): id is string => id !== null),
     ),
   ];
+}
+
+/** Posts one user has upvoted, for the "Upvoted" personal view. */
+export async function fetchUpvotedPosts(actorId: string): Promise<Post[]> {
+  const postIds = await fetchUpvotedPostIds(actorId);
   if (postIds.length === 0) return [];
 
   const { data, error } = await supabaseAnon()

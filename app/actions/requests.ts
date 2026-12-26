@@ -32,6 +32,7 @@ function friendly(message: string): string {
   if (m.includes("after the request is fulfilled")) {
     return "You can rate the seller once the request is marked fulfilled.";
   }
+  if (m.includes("only the seller")) return "Only the seller can mark this fulfilled.";
   if (m.includes("only the buyer")) return "Only the buyer can rate the seller.";
   if (m.includes("duplicate key") || m.includes("seller_ratings_request_id")) {
     return "You already rated this seller.";

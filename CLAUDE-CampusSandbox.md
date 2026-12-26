@@ -17,7 +17,7 @@ Campus Sandbox is a two-sided campus marketplace for UC Santa Cruz students, liv
 
 Access is gated by verified `@ucsc.edu` identity. Users are UCSC students. The owner is Makai La Madrid, a UCSC Technology & Information Management student.
 
-**Why this repo is being worked on now.** It is the owner's lead portfolio project for Summer 2027 analyst internship applications. The goal is evidence, not more features: instrumentation, a clean public repo, a case-study README, and a SQL analysis of real usage. Prefer work that makes the project legible and measurable over new product surface.
+**Why this repo is being worked on now.** On 26 Dec 2026 the owner set a new direction: finish the product and launch it to UCSC students as a student version of Facebook Marketplace that is easy, friendly and trusted. Planned product work now comes first, one small PR per piece, starting with these trust fixes and including quick listing, a marketplace-style home, live chat, sold-then-rate and saved searches. This replaces the earlier "evidence, not more features" priority. The project is still the owner's lead portfolio piece for Summer 2027 internships, so the usage counts, case-study README and SQL analysis are still to come, from real data only.
 
 **The pitch is trust & safety / marketplace integrity, not "a marketplace."** Verified identity gating, social endorsement kept separate from transaction-verified reputation, and a ranking-manipulation exploit the owner found and closed (see §7). Docs and README must follow this framing.
 
@@ -48,7 +48,7 @@ pnpm lint         # must pass before any PR
 ```
 
 - **Env:** copy the env template to `.env.local` (see roadmap item 2.2; the template may not exist yet). Only `DATABASE_URL` is confirmed to exist. Never commit `.env*` files.
-- **Tests:** a test command is not confirmed **(verify)**. If none exists, say so in your PR rather than inventing one.
+- **Tests:** `pnpm test` checks the request-completion and upvote rules on a throwaway database. It needs a local Postgres superuser in `TEST_DATABASE_URL` and refuses any other host. Nothing else has automated tests.
 - **Migrations:** you write them. You do not apply them to production. The owner applies them via the `apply-schema` script. Validate migration SQL by reading it carefully and, if a disposable local Postgres is available, by running it there. State in the PR which of those you did.
 
 ---
