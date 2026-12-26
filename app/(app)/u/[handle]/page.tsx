@@ -102,10 +102,15 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
             >
               Open Studio
             </Link>
+            <Link
+              href="/saved"
+              className="flex items-center justify-center rounded-btn border-2 border-ink bg-card px-4 py-2 text-meta font-semibold text-ink shadow-resting transition-shadow hover:shadow-elevated hover:bg-paper"
+            >
+              Saved searches
+            </Link>
             <div className="flex flex-wrap gap-1.5">
               <ComingSoonChip label="Following" />
               <ComingSoonChip label="Testing" />
-              <ComingSoonChip label="Saved" />
             </div>
           </div>
         )}

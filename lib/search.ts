@@ -1,6 +1,8 @@
+import { formatPrice } from "./price";
+
 /**
- * Marketplace search. Pure functions, no imports, so the rules can be tested
- * without a database: `pnpm exec tsx --test scripts/test-search.ts`.
+ * Marketplace search. Pure functions, so the rules can be tested without a
+ * database: `pnpm exec tsx --test scripts/test-search.ts`.
  *
  * GUARDRAIL: this only decides what is shown, never the order. Results keep the
  * feed's newest-first order, because secondhand items are never ranked.
@@ -11,6 +13,9 @@ export type Search = {
   minCents: number | null;
   maxCents: number | null;
 };
+
+/** A whole search: what was typed, plus the category and price filters. */
+export type FullSearch = Search & { category: string | null };
 
 const AMOUNT = String.raw`(?:\$\s*([\d,]+(?:\.\d{1,2})?)|([\d,]+(?:\.\d{1,2})?)\s*(?:dollars|bucks|$))`;
 const MAX_WORDS = "under|below|less than|up to";
@@ -77,4 +82,45 @@ export function inPriceRange(
   maxCents: number | null,
 ): boolean {
   return (minCents === null || priceCents >= minCents) && (maxCents === null || priceCents <= maxCents);
+}
+
+/**
+ * Reads a search from the feed's URL params. A price typed in the search box and
+ * one typed in the filter both apply, so the narrower one wins.
+ */
+export function searchFromParams(get: (name: string) => string | null): FullSearch {
+  const typed = parseSearch(get("q") ?? "");
+  const mins = [typed.minCents, dollarsToCents(get("min"))].filter((c) => c !== null);
+  const maxes = [typed.maxCents, dollarsToCents(get("max"))].filter((c) => c !== null);
+  return {
+    words: typed.words,
+    category: get("category") || null,
+    minCents: mins.length ? Math.max(...mins) : null,
+    maxCents: maxes.length ? Math.min(...maxes) : null,
+  };
+}
+
+/** The feed link that runs a search again. */
+export function searchHref({ words, category, minCents, maxCents }: FullSearch): string {
+  const params = new URLSearchParams();
+  if (words.length) params.set("q", words.join(" "));
+  if (category) params.set("category", category);
+  if (minCents !== null) params.set("min", String(minCents / 100));
+  if (maxCents !== null) params.set("max", String(maxCents / 100));
+  return `/?${params}`;
+}
+
+/** "from $50 up to $200", or "" with no price. */
+export function describeRange(minCents: number | null, maxCents: number | null): string {
+  return [
+    minCents !== null && `from ${formatPrice(minCents)}`,
+    maxCents !== null && `up to ${formatPrice(maxCents)}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** "ps5 · gaming · up to $300" */
+export function describeSearch({ words, category, minCents, maxCents }: FullSearch): string {
+  return [words.join(" "), category, describeRange(minCents, maxCents)].filter(Boolean).join(" · ");
 }

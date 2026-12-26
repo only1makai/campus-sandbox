@@ -28,6 +28,7 @@ import type {
   RequestRow,
   ReviewRow,
 } from "@/types/supabase";
+import type { FullSearch } from "@/lib/search";
 import { supabaseAnon } from "@/lib/supabase";
 import { supabaseServer } from "@/lib/supabase/server";
 import { toProfile } from "@/lib/identity";
@@ -691,4 +692,18 @@ export async function fetchJoinedPostIds(userId: string): Promise<string[]> {
   const { data, error } = await supabase.from("testers").select("post_id").eq("user_id", userId);
   if (error) throw new Error(`fetchJoinedPostIds failed: ${error.message}`);
   return (data ?? []).map((r) => r.post_id as string);
+}
+
+/** The viewer's own saved searches, newest first. */
+export async function fetchSavedSearches(): Promise<(FullSearch & { id: string })[]> {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("my_saved_searches");
+  if (error) throw new Error(`fetchSavedSearches failed: ${error.message}`);
+  return data.map((s) => ({
+    id: s.id,
+    words: s.words,
+    category: s.category,
+    minCents: s.min_cents,
+    maxCents: s.max_cents,
+  }));
 }

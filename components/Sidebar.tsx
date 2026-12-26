@@ -118,9 +118,14 @@ export default function Sidebar({ user }: { user: CurrentUser | null }) {
             active={pathname.startsWith("/requests")}
             badge={unread}
           />
+          <NavLink
+            href="/saved"
+            icon={<Bookmark size={18} />}
+            label="Saved searches"
+            active={pathname === "/saved"}
+          />
           <ComingSoonRow icon={<Users size={18} />} label="Following" />
           <ComingSoonRow icon={<FlaskConical size={18} />} label="Testing" />
-          <ComingSoonRow icon={<Bookmark size={18} />} label="Saved" />
         </>
       ) : (
         <p className="px-3 text-meta text-text-faint">

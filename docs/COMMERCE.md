@@ -65,6 +65,25 @@ hide listings; they never reorder them. All of it runs in the browser over the
 loaded feed, which Supabase caps at 1,000 rows by default. Move it into the query
 before the feed gets near that.
 
+**Saved searches (migration `029`).** A student saves the search they're looking
+at, and `/saved` lists up to 20 of them. When a listing goes up through
+`createListing`, `alertSavedSearches` in `lib/push.ts` alerts every device whose
+owner has a matching search and has alerts on.
+- **What matches:** words, category and price only. Votes, karma, boosts and
+  ratings are never read, and a match never reorders a feed.
+  `saved_search_targets()` checks category and price in the database, then
+  `matchesWords` checks the words, so the feed and alerts share one word rule.
+- **Two differences from the feed:** an alert reads the listing's title,
+  description and category, but not the seller's name or shop. And a search with a
+  category skips listings that have none, which the feed points out but an alert
+  can't.
+- **One alert per device per listing**, even if several of its searches match.
+  Never to the seller. Only new listings alert, not ones already up.
+- **Private:** `saved_searches` has RLS on with zero policies. Students reach only
+  their own rows, through functions.
+- Alerts use the same switch, keys and iPhone limits as chat alerts, below.
+  Without the keys, searches still save and reopen.
+
 ## B. Request system — ephemeral buyer↔seller contact
 
 Works on **both** shop and thrift posts.
@@ -209,6 +228,7 @@ through the existing RPCs + new query accessors only.
 | `/thrift` | Thrift feed. **Newest-first, no sort control** (fixed non-interactive pill). Sold = faded + "No longer available"; expired dropped; ≤2-days-left urgent (tomato) chip. Seller stars shown (display-only). | loading skeleton, honest empty ("Nothing in Thrift right now" → Sell), error |
 | `/requests` | The viewer's own threads (buyer∪seller, role-labelled). Auth-gated. | loading, empty, error |
 | `/requests/[id]` | Thread: messages, composer, `n/20` count indicator, status pill, ephemerality note. Seller: mark fulfilled / decline. Buyer (fulfilled): rating prompt. Non-participant → "Request not found" (RLS zero-rows). | not-found/denied, closed/at-cap composer, error |
+| `/saved` | Saved searches: reopen or remove one, and turn on alerts. Auth-gated. | empty, error |
 | `/sell` | Opens on the quick thrift form (photo, price, name; other fields under "Add details"), with a link to the storefront form. Submit → `create_post` RPC → redirect to `/market` or `/thrift`. | field validation inline, rate-limit + generic error |
 
 New accessors (`lib/queries.ts`): `fetchThriftFeed` (available+sold, drops expired), `fetchSellerRatings` (batch), `fetchMyRequests`, `fetchRequestThread`, `fetchMyRating` (all `supabaseServer`, participant/rater-only). Actions (`app/actions/requests.ts`): `startRequest`, `sendMessage`, `setRequestStatus`, `rateSeller`, `markThriftSold`. Shared components: `RatingStars`, `SellerBadge`, `RequestButton`, `MessageComposer`, `RequestActions`, `RequestStatusPill`, `RatingPrompt`, `MarkSoldButton`, `MobileNav`, `FeedSkeleton`.

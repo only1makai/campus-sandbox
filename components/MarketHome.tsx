@@ -5,8 +5,14 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { AppPost, MarketPost } from "@/types";
 import ListingTile from "@/components/ListingTile";
-import { formatPrice } from "@/lib/price";
-import { dollarsToCents, inPriceRange, matchesWords, parseSearch } from "@/lib/search";
+import SaveSearchButton from "@/components/SaveSearchButton";
+import {
+  describeRange,
+  describeSearch,
+  inPriceRange,
+  matchesWords,
+  searchFromParams,
+} from "@/lib/search";
 import { setSearchParams } from "@/lib/url";
 
 const chipClass = (active: boolean) =>
@@ -46,9 +52,11 @@ function PriceInput({ param, label, value }: { param: string; label: string; val
 export default function MarketHome({
   listings,
   apps,
+  isAuthed,
 }: {
   listings: MarketPost[];
   apps: AppPost[];
+  isAuthed: boolean;
 }) {
   // Opening a listing changes the URL to /p/[id] while this feed stays mounted
   // behind the overlay. Hold the last filters so it doesn't reset back there.
@@ -61,13 +69,8 @@ export default function MarketHome({
   const category = params.get("category") ?? "";
   const min = params.get("min") ?? "";
   const max = params.get("max") ?? "";
-  const search = parseSearch(params.get("q") ?? "");
-
-  // a price typed in the search box and one typed in the filter both apply
-  const mins = [search.minCents, dollarsToCents(min)].filter((c) => c !== null);
-  const maxes = [search.maxCents, dollarsToCents(max)].filter((c) => c !== null);
-  const minCents = mins.length ? Math.max(...mins) : null;
-  const maxCents = maxes.length ? Math.min(...maxes) : null;
+  const search = searchFromParams((name) => params.get(name));
+  const { minCents, maxCents } = search;
   const priced = minCents !== null || maxCents !== null;
 
   const matches = listings.filter(
@@ -100,12 +103,7 @@ export default function MarketHome({
   ].sort((a, b) => Number(a === "other") - Number(b === "other") || a.localeCompare(b));
 
   const filtering = search.words.length > 0 || priced || !!category;
-  const range = [
-    minCents !== null && `from ${formatPrice(minCents)}`,
-    maxCents !== null && `up to ${formatPrice(maxCents)}`,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const range = describeRange(minCents, maxCents);
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
@@ -157,6 +155,11 @@ export default function MarketHome({
             </>
           )}
         </p>
+      )}
+
+      {filtering && (
+        // keyed by the search, so changing it offers to save the new one
+        <SaveSearchButton key={describeSearch(search)} query={held} isAuthed={isAuthed} />
       )}
 
       {visible.length > 0 ? (
