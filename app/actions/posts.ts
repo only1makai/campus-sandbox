@@ -65,6 +65,7 @@ export async function createListing(input: CreateListingInput): Promise<CreateLi
     };
   }
 
+  revalidatePath("/");
   revalidatePath(input.type === "shop" ? "/market" : "/thrift");
   return { ok: true, id: data };
 }

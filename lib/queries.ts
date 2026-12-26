@@ -2,6 +2,7 @@ import type {
   AppPost,
   AppStatus,
   FilterTag,
+  MarketPost,
   Platform,
   Feedback,
   Post,
@@ -178,6 +179,33 @@ export async function fetchShopPosts(): Promise<ShopPost[]> {
 
   if (error) throw new Error(`fetchShopPosts failed: ${error.message}`);
   return (data as unknown as ShopWithAuthor[]).map(toShopPost);
+}
+
+/**
+ * Home feed: every open listing, storefront and secondhand together. NEWEST
+ * FIRST, full stop. It mixes in thrift, which is never ranked, so it queries the
+ * base `posts` table (not ranked_posts) and orders on created_at alone.
+ * Statuses are allowlisted, so sold, expired or any later kind of hidden listing
+ * stays out by default.
+ */
+export async function fetchForSale(): Promise<MarketPost[]> {
+  if (envMissing()) {
+    return [...shopFixtures].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  }
+
+  const { data, error } = await supabaseAnon()
+    .from("posts")
+    .select("*, author_profile:profiles!posts_author_fkey(*)")
+    .or(
+      "and(type.eq.shop,status.in.(in_stock,made_to_order))," +
+        `and(type.eq.thrift,status.eq.available,expires_at.gt.${new Date().toISOString()})`,
+    )
+    .order("created_at", { ascending: false });
+
+  if (error) throw new Error(`fetchForSale failed: ${error.message}`);
+  return (data as unknown as ShopWithAuthor[]).map((row) =>
+    row.type === "thrift" ? toThriftPost(row) : toShopPost(row),
+  );
 }
 
 /**

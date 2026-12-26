@@ -14,8 +14,8 @@ const instrument = Instrument_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Campus Sandbox — Beta Board",
-  description: "Apps shipped by UCSC slugs, for slugs.",
+  title: "Campus Sandbox",
+  description: "Buy and sell with fellow UCSC slugs.",
   manifest: "/manifest.json",
   icons: {
     icon: [

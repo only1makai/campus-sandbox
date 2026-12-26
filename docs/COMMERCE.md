@@ -50,6 +50,21 @@ seeded makers plus the Session-7 "Loop Threads: Scarf Run" ranking-test post
 - `ranked_posts` was recreated (DROP+CREATE) so its `select p.*` now also
   surfaces `expires_at`; the score formula is byte-identical to migration `006`.
 
+### Home feed and search
+
+The app opens on `/`, one feed of everything for sale: shop and thrift together,
+**newest first with no sort control**. Because it mixes in thrift, it reads the
+base `posts` table (`fetchForSale`), never `ranked_posts`. Statuses are
+allowlisted, so sold, sold-out and expired listings stay out. The ranked shop
+order still exists, on Storefronts (`/market`) only. Beta Board is at `/beta`.
+
+Search (`lib/search.ts`) covers titles, descriptions, categories, sellers and
+Beta Board apps, and reads prices out of the text, so "PS5 under $300" is one
+search. The limit is inclusive: a $300 listing matches. Search and filters only
+hide listings; they never reorder them. All of it runs in the browser over the
+loaded feed, which Supabase caps at 1,000 rows by default. Move it into the query
+before the feed gets near that.
+
 ## B. Request system — ephemeral buyer↔seller contact
 
 Works on **both** shop and thrift posts.

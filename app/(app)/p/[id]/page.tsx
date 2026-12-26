@@ -7,8 +7,8 @@ import ListingDetail from "@/components/ListingDetail";
 export const dynamic = "force-dynamic";
 
 const FEED: Record<string, { href: string; label: string }> = {
-  app: { href: "/", label: "Beta Board" },
-  shop: { href: "/market", label: "Marketplace" },
+  app: { href: "/beta", label: "the Beta Board" },
+  shop: { href: "/market", label: "Storefronts" },
   thrift: { href: "/thrift", label: "Thrift" },
 };
 

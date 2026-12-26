@@ -133,7 +133,7 @@ export default function SellForm({ type }: { type: "shop" | "thrift" }) {
         setError(result.message ?? "Something went wrong.");
         return;
       }
-      router.push(type === "shop" ? "/market" : "/thrift");
+      router.push("/"); // newest first, so the new listing is at the top
     });
   };
 

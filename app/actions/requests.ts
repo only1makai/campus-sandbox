@@ -160,6 +160,7 @@ export async function markThriftSold(postId: string): Promise<RequestResult> {
   });
   if (error) return { ok: false, reason: "error", message: friendly(error.message) };
 
+  revalidatePath("/");
   revalidatePath("/thrift");
   return { ok: true };
 }
