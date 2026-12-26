@@ -23,8 +23,8 @@ export default async function RequestsPage() {
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
       <h1 className="font-display text-display text-ink">Requests</h1>
       <p className="mt-1 text-body text-text-secondary">
-        Your buyer and seller conversations. Threads are temporary and are removed after
-        they&apos;re resolved.
+        Your buyer and seller conversations. Chats clear 48 hours after a sale, or after
+        14 quiet days.
       </p>
 
       {requests.length === 0 ? (

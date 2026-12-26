@@ -19,8 +19,8 @@ function friendly(message: string): string {
   if (m.includes("request limit reached")) {
     return "You've reached today's request limit — try again tomorrow.";
   }
-  if (m.includes("message cap reached")) {
-    return "This thread is full — wrap up or exchange contact info.";
+  if (m.includes("message speed limit reached")) {
+    return "You're sending messages very fast. Wait a minute, then try again.";
   }
   if (m.includes("own listing")) return "You can't request your own listing.";
   if (m.includes("this request is closed")) {
