@@ -21,11 +21,13 @@ export default function ChatMessages({
   requestId,
   userId,
   status,
+  sellerName,
   history,
 }: {
   requestId: string;
   userId: string;
   status: RequestStatus;
+  sellerName: string;
   history: RequestMessage[];
 }) {
   const router = useRouter();
@@ -52,12 +54,22 @@ export default function ChatMessages({
           id: row.id,
           senderId: row.sender_id,
           body: row.body,
+          kind: row.kind ?? "text",
           createdAt: row.created_at,
           mine: row.sender_id === userId,
         };
         setLive((seen) => (seen.some((m) => m.id === row.id) ? seen : [...seen, message]));
+        // The sale changed the rest of the page too: it now asks for a rating.
+        if (row.kind === "sold") router.refresh();
       },
     );
+
+    // Covers messages sent between the page render and the listener starting.
+    // "SUBSCRIBED" is too early for that: after a quiet spell, the database
+    // listener can take seconds longer, and a sale in that gap would be missed.
+    channel.on("system", {}, (message) => {
+      if (!cancelled && message.extension === "postgres_changes") router.refresh();
+    });
 
     // The session has to be on the socket before joining, or the read policy
     // sees a signed-out visitor and sends nothing.
@@ -66,8 +78,6 @@ export default function ChatMessages({
       channel.subscribe((status) => {
         if (cancelled) return;
         setReconnecting(status !== "SUBSCRIBED");
-        // Covers messages sent between the page render and the join.
-        if (status === "SUBSCRIBED") router.refresh();
       });
     });
 
@@ -118,17 +128,26 @@ export default function ChatMessages({
         {messages.length === 0 ? (
           <p className="text-body text-text-faint">No messages yet.</p>
         ) : (
-          messages.map((m) => (
-            <div key={m.id} className={`flex ${m.mine ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[80%] rounded-card border-2 border-ink px-3 py-2 shadow-resting ${
-                  m.mine ? "bg-gold text-ink" : "bg-cream text-ink"
-                }`}
+          messages.map((m) =>
+            m.kind === "sold" ? (
+              <p
+                key={m.id}
+                className="py-1 text-center text-meta font-semibold text-text-secondary"
               >
-                <p className="whitespace-pre-wrap break-words text-body">{m.body}</p>
+                {m.mine ? "You" : sellerName} marked this as sold.
+              </p>
+            ) : (
+              <div key={m.id} className={`flex ${m.mine ? "justify-end" : "justify-start"}`}>
+                <div
+                  className={`max-w-[80%] rounded-card border-2 border-ink px-3 py-2 shadow-resting ${
+                    m.mine ? "bg-gold text-ink" : "bg-cream text-ink"
+                  }`}
+                >
+                  <p className="whitespace-pre-wrap break-words text-body">{m.body}</p>
+                </div>
               </div>
-            </div>
-          ))
+            ),
+          )
         )}
       </div>
       {reconnecting && (

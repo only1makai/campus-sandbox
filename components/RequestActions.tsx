@@ -3,24 +3,40 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Check, X } from "lucide-react";
+import { X } from "lucide-react";
 import { setRequestStatus } from "@/app/actions/requests";
+import SoldPicker from "@/components/SoldPicker";
 import { tapPress, transitionFast } from "@/lib/motion";
+import type { Buyer, PostCategory } from "@/types";
 
 /**
- * Seller-only controls on an open request: mark fulfilled or decline. The
- * database rejects a buyer marking a request fulfilled (migration 024). Buyer
- * sees the resulting state change on refresh.
+ * Seller-only controls on an open request: Sold or Decline. The database rejects
+ * anyone but the seller marking it sold (migrations 024 and 028).
+ *
+ * A thrift item has one buyer, so once it has sold to someone (`soldTo`) only
+ * Decline is left. A shop listing can sell again and again, so its picker holds
+ * just this chat's buyer.
  */
-export default function RequestActions({ requestId }: { requestId: string }) {
+export default function RequestActions({
+  requestId,
+  post,
+  buyers,
+  soldTo,
+}: {
+  requestId: string;
+  post: { id: string; type: PostCategory };
+  buyers: Buyer[];
+  soldTo: string | null;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, startT] = useTransition();
+  const oneTime = post.type === "thrift";
 
-  const act = (status: "fulfilled" | "declined") => {
+  const decline = () => {
     setError(null);
     startT(async () => {
-      const result = await setRequestStatus(requestId, status);
+      const result = await setRequestStatus(requestId, "declined");
       if (!result.ok) {
         setError(result.message ?? "Something went wrong.");
         return;
@@ -29,27 +45,35 @@ export default function RequestActions({ requestId }: { requestId: string }) {
     });
   };
 
+  // This chat's buyer goes first: they're the likeliest answer.
+  const thisBuyer = buyers.filter((b) => b.requestId === requestId);
+  const others = buyers.filter(
+    (b) => b.requestId !== requestId && b.profile.id !== thisBuyer[0]?.profile.id,
+  );
+
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
+      {soldTo && (
+        <p className="text-meta font-semibold text-text-secondary">You sold this to {soldTo}.</p>
+      )}
+      <div className="flex items-start gap-2 has-[[data-open]]:flex-col has-[[data-open]]:items-stretch">
+        {!soldTo && (
+          <div className="min-w-0 flex-1">
+            <SoldPicker
+              postId={post.id}
+              buyers={oneTime ? [...thisBuyer, ...others] : thisBuyer}
+              allowOther={oneTime}
+              primary
+            />
+          </div>
+        )}
         <motion.button
           type="button"
-          onClick={() => act("fulfilled")}
+          onClick={decline}
           disabled={busy}
           whileTap={tapPress}
           transition={transitionFast}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-btn border-2 border-ink bg-live-green px-3 py-2 font-sans text-meta font-semibold text-white shadow-resting transition-shadow hover:shadow-elevated disabled:opacity-60"
-        >
-          <Check size={15} />
-          Mark fulfilled
-        </motion.button>
-        <motion.button
-          type="button"
-          onClick={() => act("declined")}
-          disabled={busy}
-          whileTap={tapPress}
-          transition={transitionFast}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-btn border-2 border-ink bg-card px-3 py-2 font-sans text-meta font-semibold text-ink shadow-resting transition-shadow hover:shadow-elevated hover:bg-paper disabled:opacity-60"
+          className="flex items-center justify-center gap-1.5 rounded-btn border-2 border-ink bg-card px-3 py-2 font-sans text-meta font-semibold text-ink shadow-resting transition-shadow hover:shadow-elevated hover:bg-paper disabled:opacity-60"
         >
           <X size={15} />
           Decline

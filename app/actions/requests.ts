@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { alertNewMessage } from "@/lib/push";
+import { fetchBuyers } from "@/lib/queries";
 import { supabaseServer } from "@/lib/supabase/server";
-import type { RequestStatus } from "@/types";
+import type { Buyer, RequestStatus } from "@/types";
 
 /** Same discriminated-union convention as app/actions/karma.ts. */
 export type RequestResult =
-  | { ok: true }
-  | { ok: false; reason: "auth_required" | "error"; message?: string };
+  { ok: true } | { ok: false; reason: "auth_required" | "error"; message?: string };
 
 export type StartRequestResult =
   | { ok: true; requestId: string }
@@ -30,9 +30,12 @@ function friendly(message: string): string {
   }
   if (m.includes("not a participant")) return "You're not part of this request.";
   if (m.includes("after the request is fulfilled")) {
-    return "You can rate the seller once the request is marked fulfilled.";
+    return "You can rate the seller once they mark this sold.";
   }
-  if (m.includes("only the seller")) return "Only the seller can mark this fulfilled.";
+  if (m.includes("only the seller")) return "Only the seller can mark this sold.";
+  if (m.includes("already sold to someone else")) {
+    return "You already marked this sold to someone else.";
+  }
   if (m.includes("only the buyer")) return "Only the buyer can rate the seller.";
   if (m.includes("duplicate key") || m.includes("seller_ratings_request_id")) {
     return "You already rated this seller.";
@@ -66,7 +69,11 @@ export async function startRequest(
     p_post_id: postId,
   });
   if (error || !requestId) {
-    return { ok: false, reason: "error", message: friendly(error?.message ?? "Couldn't start the request.") };
+    return {
+      ok: false,
+      reason: "error",
+      message: friendly(error?.message ?? "Couldn't start the request."),
+    };
   }
 
   const { data: messageId, error: msgError } = await supabase.rpc("send_request_message", {
@@ -112,7 +119,7 @@ export async function sendMessage(requestId: string, body: string): Promise<Requ
 
 export async function setRequestStatus(
   requestId: string,
-  status: Extract<RequestStatus, "open" | "fulfilled" | "declined">,
+  status: Extract<RequestStatus, "open" | "declined">,
 ): Promise<RequestResult> {
   const supabase = await supabaseServer();
   const {
@@ -152,7 +159,49 @@ export async function rateSeller(requestId: string, stars: number): Promise<Requ
   return { ok: true };
 }
 
-/** Seller ends a thrift listing early (author-only, enforced in the RPC). */
+/** Seller names the buyer: completes the request, marks a thrift listing sold and
+ *  asks the buyer for a rating, on their phone too if they have alerts on. */
+export async function markSold(requestId: string): Promise<RequestResult> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, reason: "auth_required" };
+
+  const { data: messageId, error } = await supabase.rpc("mark_sold", {
+    p_request_id: requestId,
+  });
+  if (error) return { ok: false, reason: "error", message: friendly(error.message) };
+
+  if (messageId) after(() => alertNewMessage(messageId, "sold"));
+
+  revalidatePath(`/requests/${requestId}`);
+  revalidatePath("/requests");
+  revalidatePath("/");
+  revalidatePath("/thrift");
+  return { ok: true };
+}
+
+/** The people a seller can pick from when they tap Sold on a listing card. */
+export async function listBuyers(
+  postId: string,
+): Promise<{ ok: true; buyers: Buyer[] } | { ok: false; message?: string }> {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: "Sign in to mark this sold." };
+
+  try {
+    const { buyers } = await fetchBuyers(postId, user.id);
+    return { ok: true, buyers };
+  } catch {
+    return { ok: false, message: "Couldn't load your buyers. Try again." };
+  }
+}
+
+/** Seller sold a thrift item to someone who never messaged, so no one is asked
+ *  to rate. Author-only, enforced in the RPC. */
 export async function markThriftSold(postId: string): Promise<RequestResult> {
   const supabase = await supabaseServer();
   const {

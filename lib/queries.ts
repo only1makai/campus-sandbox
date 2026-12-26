@@ -1,6 +1,7 @@
 import type {
   AppPost,
   AppStatus,
+  Buyer,
   FilterTag,
   Platform,
   Feedback,
@@ -285,9 +286,7 @@ export async function fetchUpvotedPostIds(actorId: string): Promise<string[]> {
   if (error) throw new Error(`fetchUpvotedPostIds failed: ${error.message}`);
 
   return [
-    ...new Set(
-      (data ?? []).map((r) => r.source_post_id).filter((id): id is string => id !== null),
-    ),
+    ...new Set((data ?? []).map((r) => r.source_post_id).filter((id): id is string => id !== null)),
   ];
 }
 
@@ -346,7 +345,9 @@ export async function fetchShopIdentity(profileId: string): Promise<ShopIdentity
   if (envMissing()) return empty;
   const { data, error } = await supabaseAnon()
     .from("profiles")
-    .select("shop_name, shop_tagline, shop_banner_color, shop_hero_url, specialty_tags, accepts_custom, shop_story")
+    .select(
+      "shop_name, shop_tagline, shop_banner_color, shop_hero_url, specialty_tags, accepts_custom, shop_story",
+    )
     .eq("id", profileId)
     .maybeSingle();
   if (error || !data) return empty;
@@ -396,7 +397,7 @@ export async function fetchSellerRatings(
 // not-found.
 
 type RequestListRow = RequestRow & {
-  post: { id: string; title: string; type: string } | null;
+  post: { id: string; title: string; type: string; status: string | null } | null;
   buyer: ProfileRow | null;
   seller: ProfileRow | null;
   request_messages: { count: number }[];
@@ -411,6 +412,7 @@ function toRequestSummary(row: RequestListRow, userId: string, unread: number): 
       id: row.post?.id ?? row.post_id,
       title: row.post?.title ?? "(listing removed)",
       type: (row.post?.type ?? "shop") as RequestSummary["post"]["type"],
+      sold: row.post?.status === "sold",
     },
     // counterpart should always exist (FKs are NOT NULL); fall back defensively.
     counterpart: toProfile(counterpartRow as ProfileRow),
@@ -444,7 +446,7 @@ export async function fetchMyRequests(userId: string): Promise<RequestSummary[]>
     supabase
       .from("requests")
       .select(
-        "*, post:posts!requests_post_id_fkey(id,title,type), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*), request_messages(count)",
+        "*, post:posts!requests_post_id_fkey(id,title,type,status), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*), request_messages(count)",
       )
       .order("last_activity_at", { ascending: false }),
     fetchUnreadCounts(),
@@ -475,7 +477,7 @@ export async function fetchRequestThread(
   const { data: reqRow, error: reqError } = await supabase
     .from("requests")
     .select(
-      "*, post:posts!requests_post_id_fkey(id,title,type), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*)",
+      "*, post:posts!requests_post_id_fkey(id,title,type,status), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*)",
     )
     .eq("id", requestId)
     .maybeSingle();
@@ -497,6 +499,7 @@ export async function fetchRequestThread(
     id: m.id,
     senderId: m.sender_id,
     body: m.body,
+    kind: m.kind ?? "text",
     createdAt: m.created_at,
     mine: m.sender_id === userId,
   }));
@@ -507,12 +510,51 @@ export async function fetchRequestThread(
       id: row.post?.id ?? row.post_id,
       title: row.post?.title ?? "(listing removed)",
       type: (row.post?.type ?? "shop") as RequestThread["post"]["type"],
+      sold: row.post?.status === "sold",
     },
     buyer: toProfile(row.buyer as ProfileRow),
     seller: toProfile(row.seller as ProfileRow),
     status: row.status,
     myRole: row.buyer_id === userId ? "buyer" : "seller",
     messages,
+  };
+}
+
+/**
+ * Who a seller can name when they tap Sold: everyone with an open request on the
+ * listing, most recent first, one row per person. `soldTo` is the name of the
+ * buyer they already picked, if that chat hasn't cleared yet.
+ */
+export async function fetchBuyers(
+  postId: string,
+  sellerId: string,
+): Promise<{ buyers: Buyer[]; soldTo: string | null }> {
+  if (envMissing()) return { buyers: [], soldTo: null };
+
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase
+    .from("requests")
+    .select("id, status, buyer:profiles!requests_buyer_id_fkey(*)")
+    .eq("post_id", postId)
+    .eq("seller_id", sellerId)
+    .in("status", ["open", "fulfilled"])
+    .order("last_activity_at", { ascending: false });
+  if (error) throw new Error(`fetchBuyers failed: ${error.message}`);
+
+  const rows = (
+    data as unknown as { id: string; status: "open" | "fulfilled"; buyer: ProfileRow }[]
+  ).map((row) => ({ requestId: row.id, status: row.status, profile: toProfile(row.buyer) }));
+
+  const seen = new Set<string>();
+  const buyers = rows.filter((row) => {
+    if (row.status !== "open" || seen.has(row.profile.id)) return false;
+    seen.add(row.profile.id);
+    return true;
+  });
+  const sold = rows.find((row) => row.status === "fulfilled")?.profile;
+  return {
+    buyers: buyers.map(({ requestId, profile }) => ({ requestId, profile })),
+    soldTo: sold ? sold.displayName?.trim() || `@${sold.handle}` : null,
   };
 }
 

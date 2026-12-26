@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/lib/identity";
-import { CHAT_HISTORY_LIMIT, fetchMyRating, fetchRequestThread } from "@/lib/queries";
+import { CHAT_HISTORY_LIMIT, fetchBuyers, fetchMyRating, fetchRequestThread } from "@/lib/queries";
 import SellerBadge from "@/components/SellerBadge";
 import RequestStatusPill from "@/components/RequestStatusPill";
 import AlertsCard from "@/components/AlertsCard";
@@ -51,6 +51,9 @@ export default async function RequestThreadPage({
     thread.myRole === "buyer" && thread.status === "fulfilled"
       ? await fetchMyRating(thread.id)
       : null;
+  const selling = thread.myRole === "seller" && thread.status === "open";
+  const buyers = selling ? await fetchBuyers(thread.post.id, user.id) : null;
+  const sellerName = thread.seller.displayName?.trim() || `@${thread.seller.handle}`;
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-6 pt-8">
@@ -86,6 +89,7 @@ export default async function RequestThreadPage({
         requestId={thread.id}
         userId={user.id}
         status={thread.status}
+        sellerName={sellerName}
         history={thread.messages}
       />
 
@@ -99,16 +103,28 @@ export default async function RequestThreadPage({
       {!closed && <AlertsCard promptOnly />}
 
       {/* seller actions on an open request */}
-      {thread.myRole === "seller" && thread.status === "open" && (
+      {buyers && (
         <div className="mt-3">
-          <RequestActions requestId={thread.id} />
+          <RequestActions
+            requestId={thread.id}
+            post={thread.post}
+            buyers={buyers.buyers}
+            // Only a one-time item can be gone for good.
+            soldTo={thread.post.type === "thrift" ? buyers.soldTo : null}
+          />
         </div>
       )}
 
-      {/* buyer rating once fulfilled */}
+      {thread.myRole === "buyer" && thread.status === "open" && thread.post.sold && (
+        <p className="mt-3 text-meta font-semibold text-text-secondary">
+          The seller marked this item as sold.
+        </p>
+      )}
+
+      {/* buyer rating once the seller marks it sold */}
       {thread.myRole === "buyer" && thread.status === "fulfilled" && (
         <div className="mt-3">
-          <RatingPrompt requestId={thread.id} existingRating={myRating} />
+          <RatingPrompt requestId={thread.id} sellerName={sellerName} existingRating={myRating} />
         </div>
       )}
 

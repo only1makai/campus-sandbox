@@ -53,6 +53,8 @@ export type PostRow = {
   expires_at: string | null;
   /** thrift only: when marked sold (null otherwise); row persists forever */
   sold_at: string | null;
+  /** thrift only: the request that bought it (migration 028); no FK */
+  sold_request_id: string | null;
   /** listing photos; element 0 = card image. ≤3 shop / ≤1 thrift. null on app/legacy */
   image_urls: string[] | null;
   /** thrift only: New/Like new/Good/Used/Well-loved (optional); null otherwise */
@@ -105,6 +107,7 @@ export type RequestMessageRow = {
   request_id: string;
   sender_id: string;
   body: string;
+  kind: "text" | "sold";
   created_at: string;
 };
 
@@ -314,6 +317,7 @@ export type Database = {
         Returns: undefined;
       };
       update_thrift_status: { Args: { p_post_id: string; p_status: string }; Returns: undefined };
+      mark_sold: { Args: { p_request_id: string }; Returns: string | null };
       rate_seller: { Args: { p_request_id: string; p_stars: number }; Returns: undefined };
       seller_rating_summary: { Args: { p_seller_id: string }; Returns: unknown };
     };

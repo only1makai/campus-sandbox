@@ -142,6 +142,14 @@ export interface RequestPostRef {
   id: string;
   title: string;
   type: PostCategory;
+  /** a thrift listing's own state: the item can be gone while a chat is open */
+  sold: boolean;
+}
+
+/** Someone who messaged about a listing, for the seller's Sold picker. */
+export interface Buyer {
+  requestId: string;
+  profile: Profile;
 }
 
 /** One row in the /requests inbox (the viewer's own threads). */
@@ -162,6 +170,8 @@ export interface RequestMessage {
   id: string;
   senderId: string;
   body: string;
+  /** "sold" is the note left by mark_sold(), shown as a line, not a bubble */
+  kind: "text" | "sold";
   createdAt: string;
   /** true if the viewer sent it (right-aligned in the thread) */
   mine: boolean;

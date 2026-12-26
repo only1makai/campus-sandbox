@@ -78,6 +78,7 @@ RLS, so the function — not a policy — is the write gate):
   the post. **Rate limit: max 10 new requests per buyer per rolling 24h.**
 - `send_request_message(request_id, body)` — sender must be a participant;
   bumps `last_activity_at`; the speed-limit trigger guards the rate.
+- `mark_sold(request_id)` — seller only; see "Sold, then rate" below.
 - `update_request_status(request_id, status)` — either participant may set
   open/declined, but **only the seller can set `fulfilled`** (trigger on
   `requests`, migration `024`), so a buyer can't unlock their own rating;
@@ -113,6 +114,21 @@ other has read a message.
   and the option to turn on alerts is hidden.
 - **iPhone:** alerts work only after the student adds the site to their Home
   Screen and opens it from there.
+
+**Sold, then rate (migration `028`).** The seller taps Sold, in the chat or on
+the listing, and picks who bought it. `mark_sold(request_id)` then does three
+things at once: completes that request, marks a thrift listing sold, and leaves a
+note in the chat (`request_messages.kind = 'sold'`). The note travels like any
+message, so the buyer gets it live, as an unread badge or as an alert, and the
+chat asks them for a rating.
+- **One rating per sale.** A thrift listing has one buyer:
+  `posts.sold_request_id` records the request that bought it, and a trigger
+  rejects completing any other. It outlives the chat, like the rating does.
+  Shop listings sell repeatedly, so each completed request is its own sale.
+- **"Someone else"** marks a thrift listing sold with no buyer and no rating. The
+  seller can still name the buyer later, from that buyer's chat.
+- **Limits:** a sale can't be undone in the app, the buyer can rate only until the
+  chat clears, and if the seller never taps Sold the buyer can't rate at all.
 
 ## C. Seller star ratings — profile-level credibility
 
