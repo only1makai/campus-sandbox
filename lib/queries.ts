@@ -39,6 +39,13 @@ function envMissing(): boolean {
   return false;
 }
 
+/**
+ * Leaves hidden listings out. Posts are never deleted, so a listing that must
+ * come down gets status 'hidden'. Rows with no status stay in: a plain
+ * `status <> 'hidden'` would drop them.
+ */
+const NOT_HIDDEN = "status.is.null,status.neq.hidden";
+
 /** Same ordering contract as the live queries: upvotes desc, then recency. */
 function byUpvotesThenRecency<T extends { upvotes: number; createdAt: string }>(items: T[]): T[] {
   return [...items].sort(
@@ -153,6 +160,7 @@ export async function fetchApps(): Promise<AppPost[]> {
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*)")
     .eq("type", "app")
+    .or(NOT_HIDDEN)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -173,6 +181,7 @@ export async function fetchShopPosts(): Promise<ShopPost[]> {
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .eq("type", "shop")
+    .or(NOT_HIDDEN)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -214,6 +223,7 @@ export async function fetchThriftPreview(limit = 4): Promise<ThriftPost[]> {
     .from("posts")
     .select("*, author_profile:profiles!posts_author_fkey(*)")
     .eq("type", "thrift")
+    .or(NOT_HIDDEN)
     .order("created_at", { ascending: false })
     .limit(limit);
 
@@ -259,6 +269,7 @@ export async function fetchPostsByAuthor(authorId: string): Promise<Post[]> {
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .eq("author", authorId)
+    .or(NOT_HIDDEN)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -297,6 +308,7 @@ export async function fetchUpvotedPosts(actorId: string): Promise<Post[]> {
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .in("id", postIds)
+    .or(NOT_HIDDEN)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -518,6 +530,7 @@ export async function fetchPostById(id: string): Promise<Post | null> {
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .eq("id", id)
+    .or(NOT_HIDDEN)
     .maybeSingle();
   if (error) throw new Error(`fetchPostById failed: ${error.message}`);
   if (!data) return null;
