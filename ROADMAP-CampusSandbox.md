@@ -71,7 +71,7 @@ Plan for `only1makai/campus-sandbox`, from the current state to done. Read `CLAU
 - [ ] **3.1 `[agent]` Reconcile the repo's existing `CLAUDE.md` with `CLAUDE-CampusSandbox.md`.**
   - Acceptance: a PR comment lists every conflict between the two. No silent overwrite. Owner picks the winners.
 
-- [ ] **3.2 `[agent]` Rewrite `README.md` as a case study.**
+- [x] **3.2 `[agent]` Rewrite `README.md` as a case study.**
   - Acceptance: replaces the create-next-app boilerplate. Sections are problem, who it's for, decisions, tradeoffs, and what I'd change. It leads with trust & safety. It tells the ranking-manipulation exploit and the 30-day ceiling accurately, citing the migration or file. Every claim traces to code, and no number appears that wasn't owner-supplied or queried. Plain voice, no filler. Marked as a draft for the owner's voice edit.
 
 - [ ] **3.3 `[agent]` Verify the README's run instructions from a clean clone.**
