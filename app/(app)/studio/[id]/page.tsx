@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { getCurrentUser } from "@/lib/identity";
 import { fetchMakerFeedback, fetchPostById } from "@/lib/queries";
+import { isForSale } from "@/lib/listing";
 import type { Post } from "@/types";
+import ListingEditor from "@/components/ListingEditor";
 import ReplyBox from "@/components/ReplyBox";
 import SellerBadge from "@/components/SellerBadge";
 import VersionEditor from "@/components/VersionEditor";
@@ -11,9 +13,12 @@ import VersionEditor from "@/components/VersionEditor";
 export const dynamic = "force-dynamic";
 
 function publicHref(post: Post): string {
-  if (post.type === "shop") return "/market";
-  if (post.type === "thrift") return "/thrift";
-  return "/beta";
+  return post.type === "app" ? "/beta" : `/p/${post.id}`;
+}
+
+function daysLeft(post: Post): number | null {
+  if (post.type !== "thrift" || !post.expiresAt) return null;
+  return Math.max(0, Math.ceil((Date.parse(post.expiresAt) - Date.now()) / 86_400_000));
 }
 
 function boostDaysLeft(post: Post): number | null {
@@ -27,7 +32,7 @@ export default async function ShipManagePage({ params }: { params: Promise<{ id:
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=/studio/${id}`);
 
-  const post = await fetchPostById(id);
+  const post = await fetchPostById(id, { withdrawn: true });
   if (!post || post.author.id !== user.id) {
     return (
       <main className="flex flex-1 items-center justify-center px-6 py-16">
@@ -64,12 +69,14 @@ export default async function ShipManagePage({ params }: { params: Promise<{ id:
       <div className="mt-3 rounded-card border-2 border-ink bg-card p-6 shadow-resting">
         <div className="flex items-center justify-between gap-2">
           <h1 className="min-w-0 truncate font-display text-heading text-ink">{post.title}</h1>
-          <Link
-            href={publicHref(post)}
-            className="flex shrink-0 items-center gap-1 text-meta font-semibold text-link-blue hover:underline"
-          >
-            View public page <ExternalLink size={13} />
-          </Link>
+          {post.status !== "withdrawn" && (
+            <Link
+              href={publicHref(post)}
+              className="flex shrink-0 items-center gap-1 text-meta font-semibold text-link-blue hover:underline"
+            >
+              View public page <ExternalLink size={13} />
+            </Link>
+          )}
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <span className="rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-semibold text-ink">{post.type}</span>
@@ -83,6 +90,10 @@ export default async function ShipManagePage({ params }: { params: Promise<{ id:
           )}
         </div>
       </div>
+
+      {post.type !== "app" && post.status !== "sold" && (
+        <ListingEditor post={post} forSale={isForSale(post)} daysLeft={daysLeft(post)} />
+      )}
 
       {/* app-only: version/changelog + tester cohort */}
       {isApp && (

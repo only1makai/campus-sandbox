@@ -435,8 +435,9 @@ low-risk residual since demo sellers are real `@ucsc.edu` seed accounts.)
 
 - **Photo/image upload for listings** — planned fast-follow (Storage bucket +
   media handling). Listings currently use the category-color-block card.
-- **Edit/delete own posts** — not built. `update_thrift_status` (mark sold) is
-  the only post mutation available; edit/delete is a known follow-up.
+- **Editing photos, category or location** — not built. Sellers can change the name,
+  description and price, take a listing down (`withdrawn`) and renew it (migration `031`).
+  There is no delete: posts are permanent.
 - App-type (`+Ship`/Beta Board) self-serve creation — stays stubbed.
 - Karma linkage for ratings (see guardrail above).
 - Collusion/abuse hardening on requests beyond the 10/24h rate limit.
