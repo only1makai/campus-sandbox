@@ -33,7 +33,7 @@ export async function joinAsTester(postId: string): Promise<TesterResult> {
 
   const { error } = await supabase.rpc("join_as_tester", { p_post_id: postId });
   if (error) return { ok: false, reason: "error", message: friendlyJoin(error.message) };
-  revalidatePath("/");
+  revalidatePath("/beta");
   return { ok: true };
 }
 
@@ -50,6 +50,6 @@ export async function submitAppFeedback(postId: string, body: string): Promise<T
   }
   const { error } = await supabase.rpc("record_app_feedback", { p_post_id: postId, p_body: trimmed });
   if (error) return { ok: false, reason: "error", message: friendlyFeedback(error.message) };
-  revalidatePath("/");
+  revalidatePath("/beta");
   return { ok: true };
 }

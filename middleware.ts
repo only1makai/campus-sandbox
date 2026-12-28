@@ -39,8 +39,10 @@ export async function middleware(request: NextRequest) {
 
   // Logged-out "/" → serve the marketing landing WITHOUT changing the URL, so
   // the landing (a (marketing) route) escapes the (app) chrome. Logged-in users
-  // fall through to (app)/page.tsx (the Beta Board feed).
-  if (pathname === "/" && !user) {
+  // fall through to (app)/page.tsx (the marketplace feed). A search or filter
+  // link (`/?q=desk`) shows the feed to everyone, since browsing is public.
+  const isSearch = ["q", "category", "min", "max"].some((p) => request.nextUrl.searchParams.has(p));
+  if (pathname === "/" && !user && !isSearch) {
     const url = request.nextUrl.clone();
     url.pathname = "/landing";
     const rewrite = NextResponse.rewrite(url, { request });

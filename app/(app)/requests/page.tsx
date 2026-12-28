@@ -40,7 +40,7 @@ export default async function RequestsPage() {
           </p>
           <div className="mt-4 flex justify-center gap-2">
             <Link
-              href="/market"
+              href="/"
               className="inline-flex items-center justify-center rounded-btn border-2 border-ink bg-gold px-4 py-2 font-sans text-meta font-semibold text-ink shadow-resting transition-shadow hover:shadow-elevated hover:bg-gold-hover"
             >
               Browse Marketplace

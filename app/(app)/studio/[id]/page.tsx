@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 function publicHref(post: Post): string {
   if (post.type === "shop") return "/market";
   if (post.type === "thrift") return "/thrift";
-  return "/";
+  return "/beta";
 }
 
 function boostDaysLeft(post: Post): number | null {

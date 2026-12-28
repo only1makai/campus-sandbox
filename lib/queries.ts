@@ -3,6 +3,7 @@ import type {
   AppStatus,
   Buyer,
   FilterTag,
+  MarketPost,
   Platform,
   Feedback,
   Post,
@@ -27,6 +28,7 @@ import type {
   RequestRow,
   ReviewRow,
 } from "@/types/supabase";
+import type { FullSearch } from "@/lib/search";
 import { supabaseAnon } from "@/lib/supabase";
 import { supabaseServer } from "@/lib/supabase/server";
 import { toProfile } from "@/lib/identity";
@@ -179,6 +181,33 @@ export async function fetchShopPosts(): Promise<ShopPost[]> {
 
   if (error) throw new Error(`fetchShopPosts failed: ${error.message}`);
   return (data as unknown as ShopWithAuthor[]).map(toShopPost);
+}
+
+/**
+ * Home feed: every open listing, storefront and secondhand together. NEWEST
+ * FIRST, full stop. It mixes in thrift, which is never ranked, so it queries the
+ * base `posts` table (not ranked_posts) and orders on created_at alone.
+ * Statuses are allowlisted, so sold, expired or any later kind of hidden listing
+ * stays out by default.
+ */
+export async function fetchForSale(): Promise<MarketPost[]> {
+  if (envMissing()) {
+    return [...shopFixtures].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  }
+
+  const { data, error } = await supabaseAnon()
+    .from("posts")
+    .select("*, author_profile:profiles!posts_author_fkey(*)")
+    .or(
+      "and(type.eq.shop,status.in.(in_stock,made_to_order))," +
+        `and(type.eq.thrift,status.eq.available,expires_at.gt.${new Date().toISOString()})`,
+    )
+    .order("created_at", { ascending: false });
+
+  if (error) throw new Error(`fetchForSale failed: ${error.message}`);
+  return (data as unknown as ShopWithAuthor[]).map((row) =>
+    row.type === "thrift" ? toThriftPost(row) : toShopPost(row),
+  );
 }
 
 /**
@@ -663,4 +692,18 @@ export async function fetchJoinedPostIds(userId: string): Promise<string[]> {
   const { data, error } = await supabase.from("testers").select("post_id").eq("user_id", userId);
   if (error) throw new Error(`fetchJoinedPostIds failed: ${error.message}`);
   return (data ?? []).map((r) => r.post_id as string);
+}
+
+/** The viewer's own saved searches, newest first. */
+export async function fetchSavedSearches(): Promise<(FullSearch & { id: string })[]> {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("my_saved_searches");
+  if (error) throw new Error(`fetchSavedSearches failed: ${error.message}`);
+  return data.map((s) => ({
+    id: s.id,
+    words: s.words,
+    category: s.category,
+    minCents: s.min_cents,
+    maxCents: s.max_cents,
+  }));
 }

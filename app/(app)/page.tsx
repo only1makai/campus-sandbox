@@ -1,22 +1,16 @@
-import BetaBoard from "@/components/BetaBoard";
-import { fetchApps, fetchJoinedPostIds, fetchUpvotedPostIds } from "@/lib/queries";
+import MarketHome from "@/components/MarketHome";
 import { getCurrentUser } from "@/lib/identity";
+import { fetchApps, fetchForSale } from "@/lib/queries";
 
-// Live board — always render from the database, never a build-time snapshot.
+// Live feed — always render from the database, never a build-time snapshot.
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const [apps, user] = await Promise.all([fetchApps(), getCurrentUser()]);
-  const [joinedIds, upvotedIds] = user
-    ? await Promise.all([fetchJoinedPostIds(user.id), fetchUpvotedPostIds(user.id)])
-    : [[], []];
-  return (
-    <BetaBoard
-      apps={apps}
-      isAuthed={user !== null}
-      currentUserId={user?.id}
-      joinedIds={joinedIds}
-      upvotedIds={upvotedIds}
-    />
-  );
+  // Apps aren't in the feed; they're here so search covers the Beta Board too.
+  const [listings, apps, user] = await Promise.all([
+    fetchForSale(),
+    fetchApps(),
+    getCurrentUser(),
+  ]);
+  return <MarketHome listings={listings} apps={apps} isAuthed={user !== null} />;
 }

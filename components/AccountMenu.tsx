@@ -81,6 +81,9 @@ export default function AccountMenu({ user }: { user: CurrentUser }) {
           <Link href="/studio" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
             Studio
           </Link>
+          <Link href="/saved" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+            Saved searches
+          </Link>
           <Link href="/settings/profile" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
             Settings
           </Link>

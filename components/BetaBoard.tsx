@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import type { AppPost, FilterTag } from "@/types";
 import AppCard from "@/components/AppCard";
@@ -33,19 +32,11 @@ export default function BetaBoard({
   const joinedSet = new Set(joinedIds);
   const upvotedSet = new Set(upvotedIds);
   const [active, setActive] = useState<FilterTag | "all">("all");
-  const query = (useSearchParams().get("q") ?? "").trim().toLowerCase();
 
   // Ordering = score (upvotes + capped verified boost), then recency —
   // mirrors the ranked_posts view; cosmetic karma contributes nothing.
   const visible = apps
     .filter((app) => active === "all" || app.tags.includes(active))
-    .filter(
-      (app) =>
-        !query ||
-        app.title.toLowerCase().includes(query) ||
-        app.description.toLowerCase().includes(query) ||
-        app.author.handle.toLowerCase().includes(query),
-    )
     .sort(
       (a, b) =>
         b.upvotes + (b.boost ?? 0) - (a.upvotes + (a.boost ?? 0)) ||
@@ -82,7 +73,7 @@ export default function BetaBoard({
       </div>
 
       {visible.length === 0 && (
-        <p className="mt-8 text-body text-text-faint">No apps match &ldquo;{query}&rdquo;.</p>
+        <p className="mt-8 text-body text-text-faint">No apps here yet.</p>
       )}
 
       <motion.div layout className="mt-8 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">

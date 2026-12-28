@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { alertSavedSearches } from "@/lib/push";
 import { supabaseServer } from "@/lib/supabase/server";
 
 /** Same discriminated-union convention as app/actions/karma.ts + requests.ts. */
@@ -65,6 +67,8 @@ export async function createListing(input: CreateListingInput): Promise<CreateLi
     };
   }
 
+  after(() => alertSavedSearches(data));
+  revalidatePath("/");
   revalidatePath(input.type === "shop" ? "/market" : "/thrift");
   return { ok: true, id: data };
 }

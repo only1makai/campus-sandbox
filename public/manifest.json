@@ -1,7 +1,7 @@
 {
   "name": "Campus Sandbox",
   "short_name": "Sandbox",
-  "description": "Apps shipped by UCSC slugs, for slugs.",
+  "description": "Buy and sell with fellow UCSC slugs.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F3EDE2",

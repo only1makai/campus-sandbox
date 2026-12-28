@@ -24,10 +24,17 @@ async function detect(): Promise<State> {
 }
 
 /**
- * Turns chat alerts on or off for this device. In a chat it only shows while
+ * Turns alerts on or off for this device: new messages and saved searches share
+ * one switch. In a chat it only shows while
  * alerts are off (`promptOnly`); the inbox always shows it.
  */
-export default function AlertsCard({ promptOnly = false }: { promptOnly?: boolean }) {
+export default function AlertsCard({
+  promptOnly = false,
+  prompt = "Get an alert for new messages when the app is closed.",
+}: {
+  promptOnly?: boolean;
+  prompt?: string;
+}) {
   const [state, setState] = useState<State>("loading");
   const [error, setError] = useState<string | null>(null);
   const [busy, startT] = useTransition();
@@ -68,7 +75,7 @@ export default function AlertsCard({ promptOnly = false }: { promptOnly?: boolea
       <div className="mt-3 rounded-card border-2 border-ink bg-card p-3 shadow-resting">
         <div className="flex items-center justify-between gap-3">
           <p className="text-meta text-text-secondary">
-            Get an alert for new messages when the app is closed.
+            {prompt}
           </p>
           <motion.button
             type="button"
@@ -94,7 +101,7 @@ export default function AlertsCard({ promptOnly = false }: { promptOnly?: boolea
   return (
     <p className="mt-3 text-meta text-text-secondary">
       {state === "install" &&
-        "To get message alerts on iPhone, tap Share, then Add to Home Screen, and open the app from there."}
+        "To get alerts on iPhone, tap Share, then Add to Home Screen, and open the app from there."}
       {state === "blocked" && "Alerts are blocked for this site in your browser settings."}
       {state === "on" && (
         <>

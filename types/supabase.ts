@@ -155,6 +155,15 @@ export type KarmaLedgerRow = {
   created_at: string;
 };
 
+/** What my_saved_searches() returns. */
+export type SavedSearchRow = {
+  id: string;
+  words: string[];
+  category: string | null;
+  min_cents: number | null;
+  max_cents: number | null;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -318,6 +327,26 @@ export type Database = {
         Returns: undefined;
       };
       update_thrift_status: { Args: { p_post_id: string; p_status: string }; Returns: undefined };
+      save_search: {
+        Args: {
+          p_words: string[];
+          p_category?: string | null;
+          p_min_cents?: number | null;
+          p_max_cents?: number | null;
+        };
+        Returns: string;
+      };
+      my_saved_searches: { Args: Record<string, never>; Returns: SavedSearchRow[] };
+      delete_saved_search: { Args: { p_id: string }; Returns: undefined };
+      saved_search_targets: {
+        Args: { p_post_id: string };
+        Returns: (Omit<SavedSearchRow, "id"> & {
+          search_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+        })[];
+      };
       mark_sold: { Args: { p_request_id: string }; Returns: string | null };
       rate_seller: { Args: { p_request_id: string; p_stars: number }; Returns: undefined };
       seller_rating_summary: { Args: { p_seller_id: string }; Returns: unknown };

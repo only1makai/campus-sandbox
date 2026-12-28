@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test scripts/test-trust.mjs"
+    "test": "tsx --test scripts/test-trust.mjs scripts/test-search.ts scripts/test-saved-searches.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",
