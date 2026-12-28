@@ -245,27 +245,6 @@ export async function fetchThriftPosts(): Promise<ThriftPost[]> {
 }
 
 /**
- * Read-only thrift preview for the public landing page. UNLIKE fetchThriftPosts
- * (the future live feed, which shows only available listings), this deliberately
- * includes sold/expired listings — newest first, capped — so the landing can
- * render the "sold" state. No ranking influence (base `posts`, created_at only).
- */
-export async function fetchThriftPreview(limit = 4): Promise<ThriftPost[]> {
-  if (envMissing()) return [];
-
-  const { data, error } = await supabaseAnon()
-    .from("posts")
-    .select("*, author_profile:profiles!posts_author_fkey(*)")
-    .eq("type", "thrift")
-    .or(NOT_HIDDEN)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-
-  if (error) throw new Error(`fetchThriftPreview failed: ${error.message}`);
-  return (data as unknown as (PostRow & { author_profile: ProfileRow })[]).map(toThriftPost);
-}
-
-/**
  * The live /thrift feed. Keeps `sold` listings visible (faded on the card) for
  * **24h after sold_at**, then drops them — while available listings stay until
  * their expiry window passes. Sold rows are never deleted; this only bounds
