@@ -26,7 +26,7 @@ export default async function LoginPage({
       <AuthCard
         next={next}
         contextLine={CONTEXT_LINE[next]}
-        linkFailed={error === "confirmation"}
+        failedLink={error === "confirmation" || error === "reset" ? error : undefined}
       />
     </main>
   );
