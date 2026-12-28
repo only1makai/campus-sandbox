@@ -32,6 +32,7 @@ import type {
 } from "@/types/supabase";
 import type { ReportReason } from "@/lib/reports";
 import type { FullSearch } from "@/lib/search";
+import { isUuid } from "@/lib/listing";
 import { supabaseAnon } from "@/lib/supabase";
 import { supabaseServer } from "@/lib/supabase/server";
 import { toProfile } from "@/lib/identity";
@@ -510,7 +511,7 @@ export async function fetchRequestThread(
   requestId: string,
   userId: string,
 ): Promise<RequestThread | null> {
-  if (envMissing()) return null;
+  if (envMissing() || !isUuid(requestId)) return null;
 
   const supabase = await supabaseServer();
   const { data: reqRow, error: reqError } = await supabase
@@ -622,7 +623,7 @@ export async function fetchMyRating(requestId: string): Promise<number | null> {
 
 /** A single post by id (public ranked_posts read) — for the ship-management page. */
 export async function fetchPostById(id: string): Promise<Post | null> {
-  if (envMissing()) return null;
+  if (envMissing() || !isUuid(id)) return null;
   const { data, error } = await supabaseAnon()
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")

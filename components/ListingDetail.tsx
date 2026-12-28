@@ -12,6 +12,7 @@ import TesterActions from "@/components/TesterActions";
 import ShareButton from "@/components/ShareButton";
 import SafetyActions from "@/components/SafetyActions";
 import TestFirstNote from "@/components/TestFirstNote";
+import { isForSale } from "@/lib/listing";
 import { shouldTestFirst } from "@/lib/meetup";
 
 /**
@@ -112,7 +113,7 @@ export default function ListingDetail({ data }: { data: ListingDetailData }) {
         </div>
 
         {post.type === "thrift" &&
-          post.status === "available" &&
+          isForSale(post) &&
           !isOwn &&
           !post.isDemo &&
           shouldTestFirst(post) && <TestFirstNote />}
@@ -164,6 +165,7 @@ export default function ListingDetail({ data }: { data: ListingDetailData }) {
     if (post.type === "thrift" && post.status === "sold") return actionNote("No longer available");
     if (isOwn && post.type === "thrift") return <MarkSoldButton postId={post.id} />;
     if (isOwn && post.type === "shop") return actionNote("Your listing");
+    if (!isForSale(post)) return actionNote("No longer available");
     return <RequestButton postId={post.id} />;
   }
 

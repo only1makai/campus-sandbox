@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { alertNewMessage } from "@/lib/push";
+import { isForSale } from "@/lib/listing";
 import { fetchBuyers } from "@/lib/queries";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { Buyer, RequestStatus } from "@/types";
@@ -50,6 +51,10 @@ function friendly(message: string): string {
 /**
  * Buyer opens a request on a post and sends the first message. Two RPCs:
  * create_request (returns the new id) then send_request_message.
+ *
+ * An open chat with this seller about this listing is used again, so a second
+ * tap, or a retry after the message failed, doesn't start another one. The
+ * listing is checked first because the page may have been open for a while.
  */
 export async function startRequest(
   postId: string,
@@ -66,9 +71,30 @@ export async function startRequest(
     return { ok: false, reason: "error", message: "Messages are 1–1000 characters." };
   }
 
-  const { data: requestId, error } = await supabase.rpc("create_request", {
-    p_post_id: postId,
-  });
+  const [listing, open] = await Promise.all([
+    supabase.from("posts").select("type, status, expires_at").eq("id", postId).maybeSingle(),
+    supabase
+      .from("requests")
+      .select("id")
+      .eq("post_id", postId)
+      .eq("buyer_id", user.id)
+      .eq("status", "open")
+      .order("last_activity_at", { ascending: false })
+      .limit(1),
+  ]);
+  if (listing.error || open.error) {
+    return { ok: false, reason: "error", message: "Couldn't start the request. Try again." };
+  }
+
+  const existing = open.data[0]?.id;
+  const post = listing.data;
+  if (!existing && !(post && isForSale({ ...post, expiresAt: post.expires_at }))) {
+    return { ok: false, reason: "error", message: "This listing is no longer available." };
+  }
+
+  const { data: requestId, error } = existing
+    ? { data: existing, error: null }
+    : await supabase.rpc("create_request", { p_post_id: postId });
   if (error || !requestId) {
     return {
       ok: false,
@@ -82,8 +108,7 @@ export async function startRequest(
     p_body: body,
   });
   if (msgError) {
-    // The request exists; surface the message failure but keep the id so the
-    // buyer lands in the thread and can retry the message there.
+    // The request exists, so trying again sends into it.
     revalidatePath("/requests");
     return { ok: false, reason: "error", message: friendly(msgError.message) };
   }

@@ -15,7 +15,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
-  const { next: rawNext } = await searchParams;
+  const { next: rawNext, error } = await searchParams;
   const next = safeInternalPath(rawNext);
 
   const user = await getCurrentUser();
@@ -23,7 +23,11 @@ export default async function LoginPage({
 
   return (
     <main className="flex flex-1 items-center justify-center px-6 py-16">
-      <AuthCard next={next} contextLine={CONTEXT_LINE[next]} />
+      <AuthCard
+        next={next}
+        contextLine={CONTEXT_LINE[next]}
+        linkFailed={error === "confirmation"}
+      />
     </main>
   );
 }
