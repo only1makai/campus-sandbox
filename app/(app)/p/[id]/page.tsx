@@ -1,7 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { loadListing } from "@/lib/detail";
+import { formatPrice } from "@/lib/price";
 import ListingDetail from "@/components/ListingDetail";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +13,27 @@ const FEED: Record<string, { href: string; label: string }> = {
   shop: { href: "/market", label: "Storefronts" },
   thrift: { href: "/thrift", label: "Thrift" },
 };
+
+/** What a shared link shows in a text or group chat: name, price and photo. */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const post = (await loadListing(id))?.post;
+  if (!post) return {};
+
+  const title = post.type === "app" ? post.title : `${post.title}, ${formatPrice(post.priceCents)}`;
+  const description = post.description || "For sale at UCSC on Campus Sandbox.";
+  const photo = post.type === "app" ? undefined : post.imageUrls?.[0];
+  return {
+    title,
+    description,
+    openGraph: { title, description, siteName: "Campus Sandbox", images: photo ? [photo] : [] },
+    twitter: { card: photo ? "summary_large_image" : "summary" },
+  };
+}
 
 /**
  * Bare-shell detail page — the shareable, stable URL. Rendered on direct visits

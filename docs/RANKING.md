@@ -35,6 +35,8 @@ boost = 0                          when no active window
   2026-07-06 (a +5 CTA event produced byte-identical ordering).
 - The `boosted` bool is UI-legacy; ranking and the badge both derive from the
   ledger + `boost_expires_at`, never the bool.
+- **Examples come last**: both feeds list `is_demo` posts after every real one.
+  Their upvotes are placeholders, so they never compete with real scores.
 - Both surfaces (Beta Board, Makers Market) query `ranked_posts` — no
   duplicated formula. In practice only `shop` posts can boost today, because
   reviews are the only verified-karma action and they are shop-only (Session

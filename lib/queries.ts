@@ -160,7 +160,8 @@ function toPost(row: ShopWithAuthor): Post {
 /**
  * Beta Board feed. Ordering = score (upvotes + capped verified boost) desc,
  * then recency, via the ranked_posts view — the single home of the formula.
- * Cosmetic karma contributes nothing.
+ * Cosmetic karma contributes nothing. Example posts come last whatever their
+ * score, since their votes aren't real.
  */
 export async function fetchApps(): Promise<AppPost[]> {
   if (envMissing()) return byUpvotesThenRecency(appFixtures);
@@ -170,6 +171,7 @@ export async function fetchApps(): Promise<AppPost[]> {
     .select("*, author_profile:profiles!posts_author_fkey(*)")
     .eq("type", "app")
     .or(LISTED)
+    .order("is_demo", { ascending: true })
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -191,6 +193,7 @@ export async function fetchShopPosts(): Promise<ShopPost[]> {
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .eq("type", "shop")
     .or(LISTED)
+    .order("is_demo", { ascending: true })
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
