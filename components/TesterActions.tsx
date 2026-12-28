@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { FlaskConical, ExternalLink, MessageSquarePlus } from "lucide-react";
 import { joinAsTester, submitAppFeedback } from "@/app/actions/tester";
@@ -28,6 +28,7 @@ export default function TesterActions({
   className?: string;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [joined, setJoined] = useState(initialJoined);
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState("");
@@ -41,7 +42,7 @@ export default function TesterActions({
       const r = await joinAsTester(postId);
       if (!r.ok) {
         if (r.reason === "auth_required") {
-          router.push("/login?next=/");
+          router.push(`/login?next=${encodeURIComponent(pathname)}`);
           return;
         }
         setError(r.message ?? "Something went wrong.");
