@@ -148,7 +148,7 @@ export default function AuthCard({
       <h1 className="font-display text-heading text-ink">
         {TITLE[mode]}
       </h1>
-      {contextLine && (
+      {contextLine && mode !== "forgot" && (
         <p className="mt-1 text-meta font-semibold text-gold-active">{contextLine}</p>
       )}
       <p className="mt-1 text-body text-text-secondary">
