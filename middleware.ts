@@ -1,8 +1,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { contentSecurityPolicy } from "@/lib/csp";
+
+/** Adds the content security policy to every page. */
+export async function middleware(request: NextRequest) {
+  const policy = contentSecurityPolicy(btoa(crypto.randomUUID()));
+  // Next reads the nonce from the request, and the browser from the response.
+  request.headers.set("Content-Security-Policy", policy);
+  const response = await refreshSession(request);
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
+}
 
 /** Refreshes the Supabase session cookie on every request (App Router SSR). */
-export async function middleware(request: NextRequest) {
+async function refreshSession(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({ request });
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
