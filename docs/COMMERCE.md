@@ -47,6 +47,10 @@ seeded makers plus the Session-7 "Loop Threads: Scarf Run" ranking-test post
   *expired*); if a deletion job is ever added, sold posts must be permanently
   exempt. (The older `fetchThriftPosts` accessor, available-only, is not the
   live feed.)
+- **Hidden listings.** `status = 'hidden'` takes any post out of every page,
+  including its own link, for everyone, its author too. The row is kept. There
+  is no button for it: the owner sets it in the database. The app does the
+  hiding, so a direct API query can still read the row.
 - `ranked_posts` was recreated (DROP+CREATE) so its `select p.*` now also
   surfaces `expires_at`; the score formula is byte-identical to migration `006`.
 
