@@ -9,6 +9,7 @@ import { createListing } from "@/app/actions/posts";
 import { attempt } from "@/lib/attempt";
 import { FILL } from "@/lib/colors";
 import { tapPress, transitionFast } from "@/lib/motion";
+import { toCents } from "@/lib/price";
 import ListingImageUploader from "@/components/ListingImageUploader";
 import ConditionSelect from "@/components/ConditionSelect";
 import MeetupSpots from "@/components/MeetupSpots";
@@ -45,13 +46,6 @@ function Field({
       {error && <span role="alert" className="text-meta font-semibold text-tomato">{error}</span>}
     </label>
   );
-}
-
-/** "$1,200" → 120000. NaN for anything that isn't a plain dollar amount, so a
- *  typo is caught instead of silently posting at the wrong price. */
-function toCents(input: string): number {
-  const clean = input.replace(/[$,\s]/g, "");
-  return /^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(clean) ? Math.round(parseFloat(clean) * 100) : NaN;
 }
 
 /**

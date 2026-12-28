@@ -50,7 +50,8 @@ export interface AppPost extends PostBase {
   changelog?: string | null;
 }
 
-export type ShopStatus = "in_stock" | "made_to_order" | "sold_out";
+/** "withdrawn": the seller took it down and can put it back (migration 031). */
+export type ShopStatus = "in_stock" | "made_to_order" | "sold_out" | "withdrawn";
 
 /** Marketplace ('shop') — recurring student sellers (the Makers Market).
  *  Reviews and the verified-karma boost apply to this category ONLY. */
@@ -78,7 +79,7 @@ export interface ShopPost extends PostBase {
   shopHeroUrl?: string | null;
 }
 
-export type ThriftStatus = "available" | "sold" | "expired";
+export type ThriftStatus = "available" | "sold" | "expired" | "withdrawn";
 
 /** Thrift — one-time used-goods sales (move-out items, a used fridge). No
  *  reviews, no boost: feed ordering is newest-first, full stop. Auto-expires

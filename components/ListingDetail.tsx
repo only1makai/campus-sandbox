@@ -121,6 +121,15 @@ export default function ListingDetail({ data }: { data: ListingDetailData }) {
         {/* one primary action */}
         <div>{renderAction()}</div>
 
+        {isOwn && post.type !== "app" && post.status !== "sold" && (
+          <Link
+            href={`/studio/${post.id}`}
+            className="self-start text-meta font-semibold text-link-blue hover:underline"
+          >
+            Edit or take down
+          </Link>
+        )}
+
         {currentUserId && !isOwn && !post.isDemo && (
           <SafetyActions
             target={{ postId: post.id }}

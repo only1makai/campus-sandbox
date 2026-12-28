@@ -326,6 +326,12 @@ export type Database = {
         Args: { p_request_id: string; p_status: string };
         Returns: undefined;
       };
+      update_listing: {
+        Args: { p_post_id: string; p_title: string; p_description: string; p_price_cents: number };
+        Returns: undefined;
+      };
+      take_down_listing: { Args: { p_post_id: string }; Returns: undefined };
+      renew_listing: { Args: { p_post_id: string }; Returns: undefined };
       update_thrift_status: { Args: { p_post_id: string; p_status: string }; Returns: undefined };
       save_search: {
         Args: {

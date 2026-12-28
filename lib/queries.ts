@@ -52,6 +52,8 @@ function envMissing(): boolean {
  * `status <> 'hidden'` would drop them.
  */
 const NOT_HIDDEN = "status.is.null,status.neq.hidden";
+/** Public pages also leave out what the seller took down. Only its seller sees it. */
+const LISTED = "status.is.null,status.not.in.(hidden,withdrawn)";
 
 /** Same ordering contract as the live queries: upvotes desc, then recency. */
 function byUpvotesThenRecency<T extends { upvotes: number; createdAt: string }>(items: T[]): T[] {
@@ -167,7 +169,7 @@ export async function fetchApps(): Promise<AppPost[]> {
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*)")
     .eq("type", "app")
-    .or(NOT_HIDDEN)
+    .or(LISTED)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -188,7 +190,7 @@ export async function fetchShopPosts(): Promise<ShopPost[]> {
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .eq("type", "shop")
-    .or(NOT_HIDDEN)
+    .or(LISTED)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -275,14 +277,17 @@ export async function fetchThriftFeed(): Promise<ThriftPost[]> {
  * list. Same score-then-recency ordering; boost is only ever non-zero on shop
  * rows (reviews are the only verified-karma path).
  */
-export async function fetchPostsByAuthor(authorId: string): Promise<Post[]> {
+export async function fetchPostsByAuthor(
+  authorId: string,
+  { withdrawn = false } = {},
+): Promise<Post[]> {
   if (envMissing()) return [];
 
   const { data, error } = await supabaseAnon()
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .eq("author", authorId)
-    .or(NOT_HIDDEN)
+    .or(withdrawn ? NOT_HIDDEN : LISTED)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -322,7 +327,7 @@ export async function fetchUpvotedPosts(actorId: string): Promise<Post[]> {
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .in("id", postIds)
-    .or(NOT_HIDDEN)
+    .or(LISTED)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -613,13 +618,16 @@ export async function fetchMyRating(requestId: string): Promise<number | null> {
 }
 
 /** A single post by id (public ranked_posts read) — for the ship-management page. */
-export async function fetchPostById(id: string): Promise<Post | null> {
+export async function fetchPostById(
+  id: string,
+  { withdrawn = false } = {},
+): Promise<Post | null> {
   if (envMissing() || !isUuid(id)) return null;
   const { data, error } = await supabaseAnon()
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .eq("id", id)
-    .or(NOT_HIDDEN)
+    .or(withdrawn ? NOT_HIDDEN : LISTED)
     .maybeSingle();
   if (error) throw new Error(`fetchPostById failed: ${error.message}`);
   if (!data) return null;
