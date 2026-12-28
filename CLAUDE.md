@@ -58,7 +58,8 @@ product (CAL-Links) will both read it. Keep it generic:
 - **Posts are never deleted.** No cron/job/RPC deletes a `posts` row anywhere. Sold thrift
   posts especially are permanent sales history — only their public feed visibility is
   time-limited (24h after `sold_at`). If a deletion path is ever added, sold posts must be
-  exempt. (Requests/messages ARE cron-deleted; that's the deliberate exception — see COMMERCE.md.)
+  exempt. To take a post down, set `status = 'hidden'`: `lib/queries.ts` leaves it out of every
+  page and the row stays. (Requests/messages ARE cron-deleted; that's the deliberate exception — see COMMERCE.md.)
 
 ## Security conventions
 - NEVER print secret values (service_role key, DB password, anon key) in chat or output —
