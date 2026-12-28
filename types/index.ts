@@ -2,6 +2,7 @@
  *  re-exported here so existing Sandbox imports keep working. */
 export type { CurrentUser, Profile, Reputation, SupportingColor } from "../lib/identity/types";
 import type { Profile, SupportingColor } from "../lib/identity/types";
+import type { ReportReason } from "../lib/reports";
 
 export type Platform = "ios" | "web";
 
@@ -213,6 +214,28 @@ export interface RequestThread {
   status: RequestStatus;
   myRole: RequestRole;
   messages: RequestMessage[];
+}
+
+/** What an open chat shows about blocks and reports. */
+export interface ChatSafety {
+  blockedByMe: boolean;
+  /** either person blocked the other */
+  messagingOff: boolean;
+  /** the viewer has a report on this chat that isn't reviewed yet */
+  reportedByMe: boolean;
+}
+
+/** One report waiting for a moderator. */
+export interface OpenReport {
+  id: string;
+  reason: ReportReason;
+  details: string | null;
+  createdAt: string;
+  reporterHandle: string | null;
+  reportedHandle: string | null;
+  post: { id: string; title: string } | null;
+  /** the reported chat; null when a listing or person was reported */
+  messages: { id: string; senderHandle: string; body: string; createdAt: string }[] | null;
 }
 
 export type KarmaAction =

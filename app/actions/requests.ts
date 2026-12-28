@@ -24,6 +24,7 @@ function friendly(message: string): string {
   if (m.includes("message speed limit reached")) {
     return "You're sending messages very fast. Wait a minute, then try again.";
   }
+  if (m.includes("messaging is off")) return "You can't message this person.";
   if (m.includes("own listing")) return "You can't request your own listing.";
   if (m.includes("this request is closed")) {
     return "This request is closed — no more messages can be sent.";

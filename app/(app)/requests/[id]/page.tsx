@@ -2,7 +2,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/lib/identity";
-import { CHAT_HISTORY_LIMIT, fetchBuyers, fetchMyRating, fetchRequestThread } from "@/lib/queries";
+import {
+  CHAT_HISTORY_LIMIT,
+  fetchBuyers,
+  fetchChatSafety,
+  fetchMyRating,
+  fetchRequestThread,
+} from "@/lib/queries";
 import SellerBadge from "@/components/SellerBadge";
 import RequestStatusPill from "@/components/RequestStatusPill";
 import AlertsCard from "@/components/AlertsCard";
@@ -10,6 +16,7 @@ import ChatMessages from "@/components/ChatMessages";
 import MessageComposer from "@/components/MessageComposer";
 import RequestActions from "@/components/RequestActions";
 import RatingPrompt from "@/components/RatingPrompt";
+import SafetyActions from "@/components/SafetyActions";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +53,7 @@ export default async function RequestThreadPage({
   }
 
   const counterpart = thread.myRole === "buyer" ? thread.seller : thread.buyer;
+  const safety = await fetchChatSafety(thread.id);
   const closed = thread.status === "declined" || thread.status === "expired";
   const myRating =
     thread.myRole === "buyer" && thread.status === "fulfilled"
@@ -78,6 +86,15 @@ export default async function RequestThreadPage({
           <SellerBadge profile={counterpart} />
         </div>
       </div>
+      <SafetyActions
+        target={{ requestId: thread.id }}
+        person={{
+          id: counterpart.id,
+          name: counterpart.displayName?.trim() || `@${counterpart.handle}`,
+        }}
+        blocked={safety.blockedByMe}
+        canReportSale={thread.myRole === "buyer" && thread.status === "open"}
+      />
 
       {thread.messages.length === CHAT_HISTORY_LIMIT && (
         <p className="mt-1 text-meta text-text-faint">
@@ -93,14 +110,16 @@ export default async function RequestThreadPage({
         history={thread.messages}
       />
 
-      {/* how long the chat lasts: mirrors cleanup_expired_requests (migration 013) */}
+      {/* how long the chat lasts: mirrors cleanup_expired_requests (migration 030) */}
       <p className="mt-3 text-meta text-text-secondary">
-        {thread.status === "open"
-          ? "This chat is temporary. It clears after 14 days without a message, or 48 hours after the sale is done."
-          : "This chat clears once it's been quiet for 48 hours."}
+        {safety.reportedByMe
+          ? "You reported this chat. It's kept until the report is reviewed."
+          : thread.status === "open"
+            ? "This chat is temporary. It clears after 14 days without a message, or 48 hours after the sale is done, unless it's been reported."
+            : "This chat clears once it's been quiet for 48 hours, unless it's been reported."}
       </p>
 
-      {!closed && <AlertsCard promptOnly />}
+      {!closed && !safety.messagingOff && <AlertsCard promptOnly />}
 
       {/* seller actions on an open request */}
       {buyers && (
@@ -130,7 +149,7 @@ export default async function RequestThreadPage({
 
       {/* stays in reach while the chat scrolls, above the phone tab bar */}
       <div className="sticky bottom-14 -mx-6 mt-3 bg-paper px-6 py-3 md:bottom-0">
-        <MessageComposer requestId={thread.id} closed={closed} />
+        <MessageComposer requestId={thread.id} closed={closed} blocked={safety.messagingOff} />
       </div>
     </main>
   );

@@ -1,6 +1,7 @@
 import "server-only"; // holds the private push key
 import { sendNotification, WebPushError } from "web-push";
 import { formatPrice } from "@/lib/price";
+import { REPORT_REASONS, type ReportReason } from "@/lib/reports";
 import { describeSearch, matchesWords } from "@/lib/search";
 import { supabaseService } from "@/lib/supabase";
 
@@ -178,5 +179,29 @@ export async function alertSavedSearches(postId: string): Promise<void> {
     );
   } catch (err) {
     console.warn("[push] saved search alert failed:", (err as Error).message);
+  }
+}
+
+/**
+ * Tell moderators a report came in. Names nobody: the details stay behind the
+ * sign-in on /reports. Never throws: the report is already saved.
+ */
+export async function alertNewReport(reason: ReportReason): Promise<void> {
+  if (!vapidDetails()) return;
+
+  try {
+    const { data: devices, error } = await supabaseService().rpc("moderator_targets");
+    if (error) throw new Error(error.message);
+    await Promise.all(
+      devices.map((device) =>
+        sendAlert(
+          device,
+          { title: "New report", body: REPORT_REASONS[reason], url: "/reports" },
+          { topicId: "reports", urgency: "high" },
+        ),
+      ),
+    );
+  } catch (err) {
+    console.warn("[push] report alert failed:", (err as Error).message);
   }
 }

@@ -10,6 +10,7 @@ import RequestButton from "@/components/RequestButton";
 import MarkSoldButton from "@/components/MarkSoldButton";
 import TesterActions from "@/components/TesterActions";
 import ShareButton from "@/components/ShareButton";
+import SafetyActions from "@/components/SafetyActions";
 
 /**
  * The universal detail shell — one content layout for all three post types,
@@ -110,6 +111,16 @@ export default function ListingDetail({ data }: { data: ListingDetailData }) {
 
         {/* one primary action */}
         <div>{renderAction()}</div>
+
+        {currentUserId && !isOwn && !post.isDemo && (
+          <SafetyActions
+            target={{ postId: post.id }}
+            person={{
+              id: post.author.id,
+              name: post.author.displayName?.trim() || `@${post.author.handle}`,
+            }}
+          />
+        )}
       </div>
     </div>
   );

@@ -16,6 +16,7 @@ import {
   Tag,
   MessageSquare,
   LayoutDashboard,
+  Flag,
 } from "lucide-react";
 import type { CurrentUser } from "@/types";
 import SignInLink from "@/components/SignInLink";
@@ -61,7 +62,7 @@ function ComingSoonRow({ icon, label }: { icon: React.ReactNode; label: string }
 
 export default function Sidebar({ user }: { user: CurrentUser | null }) {
   const pathname = usePathname();
-  const { unread } = useUnread();
+  const { unread, reports } = useUnread();
 
   return (
     <aside className="hidden w-64 shrink-0 flex-col gap-1 border-r-2 border-ink bg-paper px-3 py-6 md:flex">
@@ -125,6 +126,15 @@ export default function Sidebar({ user }: { user: CurrentUser | null }) {
             label="Saved searches"
             active={pathname === "/saved"}
           />
+          {reports !== null && (
+            <NavLink
+              href="/reports"
+              icon={<Flag size={18} />}
+              label="Reports"
+              active={pathname === "/reports"}
+              badge={reports}
+            />
+          )}
           <ComingSoonRow icon={<Users size={18} />} label="Following" />
           <ComingSoonRow icon={<FlaskConical size={18} />} label="Testing" />
         </>

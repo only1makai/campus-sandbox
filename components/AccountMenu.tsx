@@ -7,6 +7,8 @@ import type { CurrentUser } from "@/types";
 import { signOutAction } from "@/app/actions/auth";
 import { FILL } from "@/lib/colors";
 import { turnOffAlerts } from "@/lib/push-client";
+import UnreadBadge from "@/components/UnreadBadge";
+import { useUnread } from "@/components/UnreadProvider";
 
 /**
  * Header account trigger + dropdown (touch + desktop). The trigger itself only
@@ -14,6 +16,7 @@ import { turnOffAlerts } from "@/lib/push-client";
  * link on the avatar. Closes on outside tap and Escape.
  */
 export default function AccountMenu({ user }: { user: CurrentUser }) {
+  const { reports } = useUnread();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const handle = user.profile?.handle;
@@ -65,6 +68,7 @@ export default function AccountMenu({ user }: { user: CurrentUser }) {
           </span>
         )}
         <span className="hidden text-meta font-semibold text-ink sm:inline">@{handle ?? "…"}</span>
+        <UnreadBadge count={reports ?? 0} label="reports to review" />
         <ChevronDown size={14} className="text-text-secondary" />
       </button>
 
@@ -84,6 +88,11 @@ export default function AccountMenu({ user }: { user: CurrentUser }) {
           <Link href="/saved" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
             Saved searches
           </Link>
+          {reports !== null && (
+            <Link href="/reports" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+              Reports
+            </Link>
+          )}
           <Link href="/settings/profile" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
             Settings
           </Link>

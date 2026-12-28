@@ -164,6 +164,27 @@ chat asks them for a rating.
 - **Limits:** a sale can't be undone in the app, the buyer can rate only until the
   chat clears, and if the seller never taps Sold the buyer can't rate at all.
 
+**Report and block (migration `030`).** `blocks`, `reports` and `moderators` have
+RLS on with zero policies; everything goes through functions.
+- **Block:** from a chat or a profile. While either person has blocked the other,
+  neither can message or start a chat (triggers on both tables), and no alerts go
+  between them. The other person isn't told, but a chat they share says messages
+  are off, so they can work it out. A block doesn't hide listings, and it doesn't
+  stop a seller marking a sale or a buyer rating it.
+- **Report:** from a chat, a listing or a profile. One tap on a reason, with an
+  optional note. Up to 10 a day per student. In an open chat the buyer can also
+  report that the seller never tapped Sold. That tells a moderator; it doesn't
+  unlock the rating.
+- **Review:** `/reports` lists open reports for anyone in `moderators`, with a
+  count in the nav and an alert if theirs are on. The owner adds that row by
+  hand. Reviewing only closes the report: hiding a listing or suspending an
+  account isn't built.
+- **Privacy exception:** a moderator can read a reported chat, through
+  `reported_chat()` only, until the report is reviewed. The report form says so.
+  The buyer-or-seller read policies are unchanged.
+- **Retention exception:** a chat with an unreviewed report doesn't clear. After
+  review the usual clock applies, so an old one goes at the next hourly run.
+
 ## C. Seller star ratings — profile-level credibility
 
 **Table** `seller_ratings` — `id, request_id (UNIQUE), rater_id, seller_id,
@@ -185,7 +206,8 @@ stars (1–5), created_at`.
 
 | Data | Lifetime |
 |---|---|
-| `requests`, `request_messages` | **Ephemeral.** Hard-deleted by cron. |
+| `requests`, `request_messages` | **Ephemeral.** Hard-deleted by cron, except a chat with an unreviewed report. |
+| `reports` | Kept after the chat clears. Holds the reason and optional note, not the messages. |
 | `seller_ratings` | **Permanent reputation.** Survives its request's deletion. |
 
 The design point: `seller_ratings.request_id` has **no foreign key** to
@@ -205,7 +227,7 @@ no Vercel-cron route needed.
 | Job | Schedule | Action |
 |---|---|---|
 | `thrift-expiry` | `30 * * * *` | `expire_thrift_posts()` — flip lapsed thrift `available → expired` |
-| `request-retention` | `0 * * * *` | `cleanup_expired_requests()` — hard-delete requests (+ cascade messages) that are fulfilled/declined and idle > 48h, **OR** idle > 14 days regardless of status |
+| `request-retention` | `0 * * * *` | `cleanup_expired_requests()` — hard-delete requests (+ cascade messages) that are fulfilled/declined and idle > 48h, **OR** idle > 14 days regardless of status. Skips chats with an unreviewed report (migration `030`) |
 
 ## Guardrails (non-negotiable this session)
 
