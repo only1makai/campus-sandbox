@@ -68,6 +68,7 @@ export default function RequestButton({ postId }: { postId: string }) {
               onChange={(e) => setBody(e.target.value)}
               rows={2}
               maxLength={1000}
+              aria-label="First message to the seller"
               placeholder="Introduce yourself — what are you interested in?"
               className="mt-2 w-full rounded-btn border-2 border-ink bg-cream p-2 text-body text-ink placeholder:text-text-faint focus:bg-card focus:outline-none"
             />

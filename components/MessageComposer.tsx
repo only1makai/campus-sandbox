@@ -91,6 +91,7 @@ export default function MessageComposer({
           onChange={(e) => setBody(e.target.value)}
           rows={2}
           maxLength={1000}
+          aria-label="Message"
           placeholder="Write a message…"
           className="min-w-0 flex-1 rounded-btn border-2 border-ink bg-cream p-2 text-body text-ink placeholder:text-text-faint focus:bg-card focus:outline-none"
         />

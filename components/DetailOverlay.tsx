@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 
@@ -13,28 +13,36 @@ import { X } from "lucide-react";
 export default function DetailOverlay({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const close = () => router.back();
+  const dialog = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
     document.addEventListener("keydown", onKey);
+    // Start reading and tabbing inside the listing, and go back to the tile after.
+    const opener = document.activeElement;
+    dialog.current?.focus();
     // lock body scroll while the overlay is up
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <div
+      ref={dialog}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
+      aria-label="Listing"
       onClick={close}
-      className="fixed inset-0 z-50 flex items-stretch justify-center overflow-y-auto bg-ink/40 backdrop-blur-sm sm:items-start sm:p-6 sm:py-10"
+      className="fixed inset-0 z-50 outline-none flex items-stretch justify-center overflow-y-auto bg-ink/40 backdrop-blur-sm sm:items-start sm:p-6 sm:py-10"
     >
       <div
         onClick={(e) => e.stopPropagation()}

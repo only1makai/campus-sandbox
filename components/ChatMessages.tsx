@@ -143,7 +143,11 @@ export default function ChatMessages({
                     m.mine ? "bg-gold text-ink" : "bg-cream text-ink"
                   }`}
                 >
-                  <p className="whitespace-pre-wrap break-words text-body">{m.body}</p>
+                  <p className="whitespace-pre-wrap break-words text-body">
+                    {/* color and side are the only other clue to who wrote it */}
+                    <span className="sr-only">{m.mine ? "You: " : "Them: "}</span>
+                    {m.body}
+                  </p>
                 </div>
               </div>
             ),
