@@ -135,6 +135,24 @@ test("live messages reach the buyer and the seller, and nobody else", async () =
   assert.deepEqual(signedOut, []);
 });
 
+test("a sale reaches the buyer live, as unread and as an alert", async () => {
+  const [seller, buyer] = await Promise.all([signUp(), signUp()]);
+  const chat = await createChat(seller, buyer);
+  const phone = newEndpoint();
+  await saveDevice(buyer, phone);
+  const buyerSees = await listen(buyer.client, {
+    event: "INSERT",
+    filter: `request_id=eq.${chat}`,
+  });
+
+  const note = await rpc(seller, "mark_sold", { p_request_id: chat });
+  await waitFor(() => buyerSees.length === 1, "the sold note");
+  assert.equal(buyerSees[0].new.kind, "sold");
+  assert.deepEqual(await unread(buyer), { [chat]: 1 });
+  assert.deepEqual(await alertedDevices(note), [phone]);
+  await rpc(buyer, "rate_seller", { p_request_id: chat, p_stars: 5 });
+});
+
 test("a stranger can't read the chat or write to it", async () => {
   const [seller, buyer, stranger] = await Promise.all([signUp(), signUp(), signUp()]);
   const chat = await createChat(seller, buyer);

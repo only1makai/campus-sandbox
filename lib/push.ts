@@ -32,14 +32,17 @@ export function isPushEndpoint(endpoint: string): boolean {
 }
 
 /**
- * Alert the other person in a chat about a new message, on every device where
- * they turned alerts on. Never throws: the message is already saved, and a
- * failed alert must not look like a failed send.
+ * Alert the other person in a chat about a new message, or a sale to rate, on
+ * every device where they turned alerts on. Never throws: the message is already
+ * saved, and a failed alert must not look like a failed send.
  *
  * The alert names the sender and the listing but never quotes the message,
  * because chats clear and a notification would outlive them.
  */
-export async function alertNewMessage(messageId: string): Promise<void> {
+export async function alertNewMessage(
+  messageId: string,
+  kind: "text" | "sold" = "text",
+): Promise<void> {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return; // alerts not set up
@@ -61,7 +64,10 @@ export async function alertNewMessage(messageId: string): Promise<void> {
             await sendNotification(
               { endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } },
               JSON.stringify({
-                title: `New message from ${target.sender_name}`,
+                title:
+                  kind === "sold"
+                    ? `How was it? Rate ${target.sender_name}`
+                    : `New message from ${target.sender_name}`,
                 body: target.post_title,
                 url: `/requests/${target.request_id}`,
               }),

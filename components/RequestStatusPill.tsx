@@ -9,7 +9,7 @@ const STYLE: Record<RequestStatus, string> = {
 
 const LABEL: Record<RequestStatus, string> = {
   open: "Open",
-  fulfilled: "Fulfilled",
+  fulfilled: "Sold",
   declined: "Declined",
   expired: "Expired",
 };
