@@ -94,6 +94,8 @@ export default function AuthCard({
       >
         <input
           type="email"
+          aria-label="UCSC email"
+          autoComplete="email"
           required
           placeholder="sammy.slug@ucsc.edu"
           value={email}
@@ -102,6 +104,8 @@ export default function AuthCard({
         />
         <input
           type="password"
+          aria-label="Password"
+          autoComplete={mode === "signin" ? "current-password" : "new-password"}
           required
           minLength={8}
           placeholder="Password (8+ characters)"
@@ -114,6 +118,9 @@ export default function AuthCard({
             <input
               type="text"
               required
+              aria-label="Handle"
+              autoComplete="username"
+              autoCapitalize="none"
               placeholder="handle (e.g. sammy.ships)"
               value={handle}
               onChange={(e) => setHandle(e.target.value)}
@@ -121,6 +128,8 @@ export default function AuthCard({
             />
             <input
               type="text"
+              aria-label="Display name (optional)"
+              autoComplete="name"
               placeholder="Display name (optional)"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
