@@ -8,18 +8,16 @@ import { sendMessage } from "@/app/actions/requests";
 import { tapPress, transitionFast } from "@/lib/motion";
 
 /**
- * Thread composer. Disabled when the request is closed (declined/expired) or the
- * 20-message cap is hit — both surfaced calmly. On success, refreshes the server
- * component so the new message appears (no realtime; no notifications).
+ * Thread composer. Disabled when the request is closed (declined/expired). On
+ * success, refreshes the server component so the sender sees their message even
+ * if the live connection is down.
  */
 export default function MessageComposer({
   requestId,
   closed,
-  atCap,
 }: {
   requestId: string;
   closed?: boolean;
-  atCap?: boolean;
 }) {
   const router = useRouter();
   const [body, setBody] = useState("");
@@ -30,13 +28,6 @@ export default function MessageComposer({
     return (
       <p className="rounded-btn border-2 border-border-soft bg-cream px-3 py-2 text-meta text-text-secondary">
         This request is closed — no more messages can be sent.
-      </p>
-    );
-  }
-  if (atCap) {
-    return (
-      <p className="rounded-btn border-2 border-border-soft bg-cream px-3 py-2 text-meta text-text-secondary">
-        This thread is full — wrap up or exchange contact info.
       </p>
     );
   }

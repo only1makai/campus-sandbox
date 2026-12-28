@@ -59,8 +59,9 @@ Works on **both** shop and thrift posts.
   posts.author), status (open/fulfilled/declined/expired), created_at,
   last_activity_at`. `CHECK (buyer_id <> seller_id)`.
 - `request_messages` — `id, request_id, sender_id, body (1–1000 chars),
-  created_at`. Hard cap **20 messages per request**, enforced by a `BEFORE
-  INSERT` trigger (message #21 is rejected with a clear error).
+  created_at`. **Speed limit: 20 messages per sender per minute**, across all
+  their chats, enforced by a `BEFORE INSERT` trigger (migration `026`, which
+  replaced the original 20-message cap).
 
 **RLS — the critical shape.** Exactly the buyer and the seller can read a
 request and its messages; no other authenticated user. Policies:
@@ -76,11 +77,25 @@ RLS, so the function — not a policy — is the write gate):
 - `create_request(post_id)` — buyer = `auth.uid()`, seller denormalized from
   the post. **Rate limit: max 10 new requests per buyer per rolling 24h.**
 - `send_request_message(request_id, body)` — sender must be a participant;
-  bumps `last_activity_at`; the 20-cap trigger guards the count.
+  bumps `last_activity_at`; the speed-limit trigger guards the rate.
 - `update_request_status(request_id, status)` — either participant may set
   open/declined, but **only the seller can set `fulfilled`** (trigger on
   `requests`, migration `024`), so a buyer can't unlock their own rating;
   `expired` is system-only (cron).
+
+**Live messages (migration `026`).** The chat no longer has a message counter;
+it says when it clears instead. `request_messages` is in the
+`supabase_realtime` publication, and an open chat (`components/ChatMessages.tsx`)
+listens for its own `INSERT`s. Realtime applies the table's existing `SELECT`
+policy to every insert, so a third account that subscribes receives nothing.
+`scripts/test-live-chat.mjs` checks that against a local Supabase. Two limits:
+- Realtime can't apply RLS to `DELETE` events. When the cron clears a chat, a
+  signed-in listener could see the deleted messages' random ids, and nothing else.
+  Never set `request_messages` to `REPLICA IDENTITY FULL`.
+- Only an open chat holds a connection. The free plan allows 200 at once.
+
+If the connection drops, messages still send and save, and the chat refreshes
+when it reconnects or when the student comes back to it.
 
 ## C. Seller star ratings — profile-level credibility
 

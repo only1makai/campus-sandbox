@@ -437,6 +437,10 @@ export async function fetchMyRequests(userId: string): Promise<RequestSummary[]>
   return (data as unknown as RequestListRow[]).map((row) => toRequestSummary(row, userId));
 }
 
+/** Newest messages shown in a chat. Below PostgREST's 1000-row limit, which would
+ *  otherwise drop the newest messages of a long chat without an error. */
+export const CHAT_HISTORY_LIMIT = 500;
+
 /**
  * A single thread the viewer participates in, with its messages. Returns null
  * when the viewer isn't a participant (RLS returns no row) — the caller renders
@@ -466,10 +470,11 @@ export async function fetchRequestThread(
     .from("request_messages")
     .select("*")
     .eq("request_id", requestId)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: false })
+    .limit(CHAT_HISTORY_LIMIT);
   if (msgError) throw new Error(`fetchRequestThread (messages) failed: ${msgError.message}`);
 
-  const messages: RequestMessage[] = (msgRows as RequestMessageRow[]).map((m) => ({
+  const messages: RequestMessage[] = (msgRows as RequestMessageRow[]).reverse().map((m) => ({
     id: m.id,
     senderId: m.sender_id,
     body: m.body,
