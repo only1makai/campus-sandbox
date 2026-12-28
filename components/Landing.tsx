@@ -65,6 +65,9 @@ export default function Landing({
         ctaLabel="Enter the Marketplace →"
         ctaHref={dest("/")}
       >
+        {market.length === 0 && (
+          <p className="mt-6 text-body text-ink">Nothing for sale right now. Yours could be first.</p>
+        )}
         {market.length > 0 && (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {market.map((product, i) => (
