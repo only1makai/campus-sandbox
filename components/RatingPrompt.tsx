@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Star } from "lucide-react";
 import { motion } from "framer-motion";
 import { rateSeller } from "@/app/actions/requests";
+import { attempt } from "@/lib/attempt";
 import { tapPress, transitionFast } from "@/lib/motion";
 
 /**
@@ -34,7 +35,7 @@ export default function RatingPrompt({
     if (value < 1) return;
     setError(null);
     startT(async () => {
-      const result = await rateSeller(requestId, value);
+      const result = await attempt(() => rateSeller(requestId, value));
       if (!result.ok) {
         setError(result.message ?? "Something went wrong.");
         return;
@@ -86,7 +87,7 @@ export default function RatingPrompt({
         ))}
       </div>
       {error && (
-        <p className="mt-2 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
+        <p role="alert" className="mt-2 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
           {error}
         </p>
       )}

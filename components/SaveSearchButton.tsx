@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Bookmark } from "lucide-react";
 import { saveSearch } from "@/app/actions/saved-searches";
+import { attempt } from "@/lib/attempt";
 import { tapPress, transitionFast } from "@/lib/motion";
 
 const buttonClass =
@@ -52,7 +53,7 @@ export default function SaveSearchButton({
         onClick={() => {
           setError(null);
           startT(async () => {
-            const result = await saveSearch(query);
+            const result = await attempt(() => saveSearch(query));
             if (result.ok) setSaved(true);
             else setError(result.message);
           });

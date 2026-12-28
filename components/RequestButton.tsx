@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { MessageCircle } from "lucide-react";
 import { startRequest } from "@/app/actions/requests";
+import { attempt } from "@/lib/attempt";
 import { tapPress, transitionBase, transitionFast } from "@/lib/motion";
 
 /**
@@ -24,7 +25,7 @@ export default function RequestButton({ postId }: { postId: string }) {
   const submit = () => {
     setError(null);
     startT(async () => {
-      const result = await startRequest(postId, body);
+      const result = await attempt(() => startRequest(postId, body));
       if (!result.ok) {
         if (result.reason === "auth_required") {
           router.push(`/login?next=${encodeURIComponent(pathname)}`);
@@ -71,7 +72,7 @@ export default function RequestButton({ postId }: { postId: string }) {
               className="mt-2 w-full rounded-btn border-2 border-ink bg-cream p-2 text-body text-ink placeholder:text-text-faint focus:bg-card focus:outline-none"
             />
             {error && (
-              <p className="mt-1 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
+              <p role="alert" className="mt-1 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
                 {error}
               </p>
             )}

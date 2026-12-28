@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ChevronRight, PackageCheck } from "lucide-react";
 import { listBuyers, markSold, markThriftSold, type RequestResult } from "@/app/actions/requests";
+import { attempt } from "@/lib/attempt";
 import SellerBadge from "@/components/SellerBadge";
 import { tapPress, transitionFast } from "@/lib/motion";
 import type { Buyer } from "@/types";
@@ -46,7 +47,7 @@ export default function SoldPicker({
       return;
     }
     startT(async () => {
-      const result = await listBuyers(postId);
+      const result = await attempt(() => listBuyers(postId));
       if (!result.ok) {
         setError(result.message ?? "Something went wrong.");
         return;
@@ -59,7 +60,7 @@ export default function SoldPicker({
   const sell = (action: () => Promise<RequestResult>) => {
     setError(null);
     startT(async () => {
-      const result = await action();
+      const result = await attempt(action);
       if (!result.ok) {
         setError(result.message ?? "Something went wrong.");
         return;
@@ -129,7 +130,7 @@ export default function SoldPicker({
         </motion.button>
       )}
       {error && (
-        <p className="mt-1 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
+        <p role="alert" className="mt-1 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
           {error}
         </p>
       )}

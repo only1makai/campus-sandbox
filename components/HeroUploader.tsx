@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { uploadListingImage } from "@/app/actions/listing-images";
+import { attempt } from "@/lib/attempt";
 import { downscaleImage } from "@/lib/image";
 
 /**
@@ -27,7 +28,7 @@ export default function HeroUploader({
       const fd = new FormData();
       fd.set("image", prepared);
       fd.set("kind", "hero");
-      const result = await uploadListingImage(fd);
+      const result = await attempt(() => uploadListingImage(fd));
       if (!result.ok) {
         setError(result.message);
         return;
@@ -68,7 +69,7 @@ export default function HeroUploader({
         </button>
       )}
 
-      {error && <span className="text-meta font-semibold text-tomato">{error}</span>}
+      {error && <span role="alert" className="text-meta font-semibold text-tomato">{error}</span>}
 
       <input
         ref={inputRef}

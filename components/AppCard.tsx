@@ -8,6 +8,7 @@ import { ArrowBigUp, Smartphone, Globe } from "lucide-react";
 import type { AppPost, SupportingColor } from "@/types";
 import { logKarma } from "@/lib/karma";
 import { recordCtaClick, upvotePost } from "@/app/actions/karma";
+import { attempt } from "@/lib/attempt";
 import BoostBadge from "@/components/BoostBadge";
 import DemoBadge from "@/components/DemoBadge";
 import TesterActions from "@/components/TesterActions";
@@ -71,7 +72,7 @@ export default function AppCard({
     setStickerKey((k) => k + 1);
     logKarma("upvote_received", app.id, 1);
     // Persist: +1 upvote + append-only karma_ledger row (never affects ordering).
-    upvotePost(app.id).then((result) => {
+    attempt(() => upvotePost(app.id)).then((result) => {
       if (!result.ok) {
         setUpvoted(false);
         setCount((c) => c - 1);
@@ -87,7 +88,7 @@ export default function AppCard({
   const handleCta = () => {
     logKarma("cta_click", app.id, 5);
     // Logged-out clicks still open the app — they just don't record karma.
-    recordCtaClick(app.id).then((result) => {
+    attempt(() => recordCtaClick(app.id)).then((result) => {
       if (!result.ok && result.reason === "error")
         console.error("[karma] cta persist failed:", result.message);
     });

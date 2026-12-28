@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import type { SupportingColor } from "@/types";
 import { createListing } from "@/app/actions/posts";
+import { attempt } from "@/lib/attempt";
 import { FILL } from "@/lib/colors";
 import { tapPress, transitionFast } from "@/lib/motion";
 import ListingImageUploader from "@/components/ListingImageUploader";
@@ -41,7 +42,7 @@ function Field({
     <label className="flex flex-col gap-1">
       <span className="text-meta font-semibold text-ink">{label}</span>
       {children}
-      {error && <span className="text-meta font-semibold text-tomato">{error}</span>}
+      {error && <span role="alert" className="text-meta font-semibold text-tomato">{error}</span>}
     </label>
   );
 }
@@ -115,7 +116,7 @@ export default function SellForm({ type }: { type: "shop" | "thrift" }) {
     }
 
     startT(async () => {
-      const result = await createListing({
+      const result = await attempt(() => createListing({
         type,
         title: title.trim(),
         description: description.trim(),
@@ -125,7 +126,7 @@ export default function SellForm({ type }: { type: "shop" | "thrift" }) {
         bannerColor,
         imageUrls: images,
         condition: quick ? condition || null : null,
-      });
+      }));
       if (!result.ok) {
         if (result.reason === "auth_required") {
           router.push("/login?next=/sell");
@@ -300,7 +301,7 @@ export default function SellForm({ type }: { type: "shop" | "thrift" }) {
       )}
 
       {error && (
-        <p className="rounded-chip border-2 border-ink bg-tomato px-3 py-2 text-meta font-semibold text-white">
+        <p role="alert" className="rounded-chip border-2 border-ink bg-tomato px-3 py-2 text-meta font-semibold text-white">
           {error}
         </p>
       )}

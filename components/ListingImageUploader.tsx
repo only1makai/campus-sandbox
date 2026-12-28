@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ImagePlus, X, Star } from "lucide-react";
 import { uploadListingImage } from "@/app/actions/listing-images";
+import { attempt } from "@/lib/attempt";
 import { downscaleImage } from "@/lib/image";
 
 /**
@@ -42,7 +43,7 @@ export default function ListingImageUploader({
       const fd = new FormData();
       fd.set("image", prepared);
       fd.set("token", token);
-      const result = await uploadListingImage(fd);
+      const result = await attempt(() => uploadListingImage(fd));
       if (!result.ok) {
         setError(result.message);
         return;
@@ -124,7 +125,7 @@ export default function ListingImageUploader({
         })}
       </div>
 
-      {error && <span className="text-meta font-semibold text-tomato">{error}</span>}
+      {error && <span role="alert" className="text-meta font-semibold text-tomato">{error}</span>}
 
       <input
         ref={inputRef}

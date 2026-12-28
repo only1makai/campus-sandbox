@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { saveAppDetails } from "@/app/actions/studio";
+import { attempt } from "@/lib/attempt";
 import { tapPress, transitionFast } from "@/lib/motion";
 
 const input =
@@ -38,7 +39,7 @@ export default function VersionEditor({
     setError(null);
     setState("idle");
     startT(async () => {
-      const r = await saveAppDetails(postId, v, c, num(goal), num(max));
+      const r = await attempt(() => saveAppDetails(postId, v, c, num(goal), num(max)));
       if (!r.ok) {
         setError(r.message ?? "Something went wrong.");
         return;
@@ -75,7 +76,7 @@ export default function VersionEditor({
         </label>
       </div>
       {error && (
-        <p className="rounded-chip border-2 border-ink bg-tomato px-3 py-2 text-meta font-semibold text-white">
+        <p role="alert" className="rounded-chip border-2 border-ink bg-tomato px-3 py-2 text-meta font-semibold text-white">
           {error}
         </p>
       )}
