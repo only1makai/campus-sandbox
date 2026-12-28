@@ -54,17 +54,20 @@ export default function Landing({
         </span>
         <h1 className="mt-6 font-display text-display text-ink">Welcome to the Sandbox</h1>
         <p className="mx-auto mt-3 max-w-xl text-body text-text-secondary">
-          Student-built apps and student-made goods, from your fellow Slugs.
+          Buy and sell with other Slugs. Used stuff, handmade goods, and apps to try.
         </p>
       </section>
 
-      {/* §1 — Shop student-made (real Marketplace + Thrift, read-only) */}
+      {/* §1 — For sale (Thrift first, then storefronts, read-only) */}
       <Section
-        title="Shop student-made"
-        supporting="Ceramics, stickers, secondhand finds — bought and sold by Slugs on campus."
+        title="For sale on campus"
+        supporting="Secondhand finds and student-made goods, sold by Slugs."
         ctaLabel="Enter the Marketplace →"
         ctaHref={dest("/")}
       >
+        {market.length === 0 && (
+          <p className="mt-6 text-body text-ink">Nothing for sale right now. Yours could be first.</p>
+        )}
         {market.length > 0 && (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {market.map((product, i) => (

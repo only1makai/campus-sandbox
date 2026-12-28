@@ -182,10 +182,13 @@ export default function AppCard({
             >
               {betaFull ? "Beta full — join waitlist" : app.ctaLabel}
             </span>
-            <div className="flex items-center gap-1.5 rounded-btn border-2 border-ink bg-card px-3 py-2 font-sans text-meta font-semibold text-ink shadow-resting">
-              <ArrowBigUp size={16} />
-              {count}
-            </div>
+            {/* an example's votes were seeded, so they aren't shown as real ones */}
+            {!app.isDemo && (
+              <div className="flex items-center gap-1.5 rounded-btn border-2 border-ink bg-card px-3 py-2 font-sans text-meta font-semibold text-ink shadow-resting">
+                <ArrowBigUp size={16} />
+                {count}
+              </div>
+            )}
           </div>
         ) : (
         <div className="relative z-10 mt-3 flex items-start gap-2">
@@ -216,43 +219,45 @@ export default function AppCard({
             />
           )}
 
-          <div className="relative">
-            <motion.button
-              type="button"
-              onClick={handleUpvote}
-              aria-pressed={upvoted}
-              whileTap={tapPress}
-              transition={transitionFast}
-              className={`flex items-center gap-1.5 rounded-btn border-2 border-ink px-3 py-2 font-sans text-meta font-semibold text-ink shadow-resting transition-shadow hover:shadow-elevated ${
-                upvoted ? "bg-gold" : "bg-card hover:bg-cream"
-              }`}
-            >
-              <ArrowBigUp size={16} fill={upvoted ? "#262014" : "none"} />
-              <motion.span
-                key={count}
-                initial={{ scale: 1 }}
-                animate={{ scale: [1, 1.06, 1] }}
+          {!app.isDemo && (
+            <div className="relative">
+              <motion.button
+                type="button"
+                onClick={handleUpvote}
+                aria-pressed={upvoted}
+                whileTap={tapPress}
                 transition={transitionFast}
+                className={`flex items-center gap-1.5 rounded-btn border-2 border-ink px-3 py-2 font-sans text-meta font-semibold text-ink shadow-resting transition-shadow hover:shadow-elevated ${
+                  upvoted ? "bg-gold" : "bg-card hover:bg-cream"
+                }`}
               >
-                {count}
-              </motion.span>
-            </motion.button>
-
-            <AnimatePresence>
-              {stickerKey > 0 && (
+                <ArrowBigUp size={16} fill={upvoted ? "#262014" : "none"} />
                 <motion.span
-                  key={stickerKey}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: [0, 1, 1, 0], y: -30 }}
-                  transition={{ duration: 0.6, ease: "easeOut" }}
-                  onAnimationComplete={() => setStickerKey(0)}
-                  className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-chip border-2 border-ink bg-gold px-2 py-0.5 font-display text-[11px] font-extrabold text-ink shadow-resting"
+                  key={count}
+                  initial={{ scale: 1 }}
+                  animate={{ scale: [1, 1.06, 1] }}
+                  transition={transitionFast}
                 >
-                  +1 karma
+                  {count}
                 </motion.span>
-              )}
-            </AnimatePresence>
-          </div>
+              </motion.button>
+
+              <AnimatePresence>
+                {stickerKey > 0 && (
+                  <motion.span
+                    key={stickerKey}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: [0, 1, 1, 0], y: -30 }}
+                    transition={{ duration: 0.6, ease: "easeOut" }}
+                    onAnimationComplete={() => setStickerKey(0)}
+                    className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-chip border-2 border-ink bg-gold px-2 py-0.5 font-display text-[11px] font-extrabold text-ink shadow-resting"
+                  >
+                    +1 karma
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
         </div>
         )}
       </div>

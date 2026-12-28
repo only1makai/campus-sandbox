@@ -1,18 +1,25 @@
 import Link from "next/link";
 import type { Post } from "@/types";
 import BoostBadge from "@/components/BoostBadge";
+import DemoBadge from "@/components/DemoBadge";
 import { FILL } from "@/lib/colors";
 import { isForSale } from "@/lib/listing";
 import { formatPrice } from "@/lib/price";
 
 function metaLine(post: Post): string {
   if (post.type === "app") {
-    return `${post.platform === "ios" ? "iOS" : "Web"} · ${post.upvotes} upvotes · ${post.statusLabel}`;
+    return [
+      post.platform === "ios" ? "iOS" : "Web",
+      !post.isDemo && `${post.upvotes} upvotes`,
+      post.statusLabel,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
   return [
     formatPrice(post.priceCents),
     post.status === "sold" ? "Sold" : !isForSale(post) && "No longer available",
-    `${post.upvotes} upvotes`,
+    !post.isDemo && `${post.upvotes} upvotes`,
     post.locationLabel,
   ]
     .filter(Boolean)
@@ -49,6 +56,7 @@ export default function ShippedList({
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 font-display text-body font-bold text-ink">
               <span className="truncate">{post.title}</span>
+              {post.isDemo && <DemoBadge className="shrink-0" />}
               {post.type === "shop" && (
                 <BoostBadge post={post} placement="relative shadow-none px-1.5" />
               )}
