@@ -185,6 +185,16 @@ RLS on with zero policies; everything goes through functions.
 - **Retention exception:** a chat with an unreviewed report doesn't clear. After
   review the usual clock applies, so an old one goes at the next hourly run.
 
+**Meetup spots and the test-first reminder.** `lib/meetup.ts` holds a short list
+of campus spots, with the UCSC pages they came from. They're suggestions: a tap
+fills in the pickup location on `/sell`, or a line in the chat's message box, and
+nothing is sent or required. Buyers of electronics and gaming listings see "Meet
+in person and test it before you pay" on the listing and in the chat. If the
+seller picked no category, the title decides.
+
+Quarry Plaza is left out while the Bay Tree Building is closed for renovation.
+Check the list each school year.
+
 ## C. Seller star ratings — profile-level credibility
 
 **Table** `seller_ratings` — `id, request_id (UNIQUE), rater_id, seller_id,

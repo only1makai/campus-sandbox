@@ -146,6 +146,7 @@ export interface RequestPostRef {
   type: PostCategory;
   /** a thrift listing's own state: the item can be gone while a chat is open */
   sold: boolean;
+  category: string | null;
 }
 
 /** Someone who messaged about a listing, for the seller's Sold picker. */
