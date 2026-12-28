@@ -100,6 +100,8 @@ export type RequestRow = {
   status: RequestStatus;
   created_at: string;
   last_activity_at: string;
+  /** who closed it, when it was declined */
+  declined_by: string | null;
 };
 
 export type RequestMessageRow = {
