@@ -19,6 +19,15 @@ test("pages that were already allowed still are", () => {
   }
 });
 
+test("a search survives, and the result is always the address that opens", () => {
+  assert.equal(safeInternalPath("/market?q=desk#top"), "/market?q=desk#top");
+  assert.equal(safeInternalPath("/market/../thrift"), "/thrift");
+  for (const raw of ["/market/../thrift", "/u/sam/./x", "/thrift/a b", "/u/%C3%A9"]) {
+    const path = safeInternalPath(raw);
+    assert.equal(new URL(path, "https://site.example").href, `https://site.example${path}`);
+  }
+});
+
 test("everything else falls back to home", () => {
   const unsafe = [
     undefined,
@@ -45,6 +54,14 @@ test("everything else falls back to home", () => {
     "/requests/not-an-id",
     `/requests/${ID}/edit`,
     `/requestsx/${ID}`,
+    "/market/../login",
+    "/market/../settings/profile",
+    "/u/..//evil.com",
+    "/market/..//evil.com",
+    "/market/%2e%2e//evil.com",
+    "/market/%252e%252e//evil.com",
+    "/market/.%252e//evil.com",
+    "/u/..",
   ];
   for (const path of unsafe) assert.equal(safeInternalPath(path), "/", String(path));
 });
