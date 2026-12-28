@@ -7,8 +7,8 @@ import pg from "pg";
 
 /**
  * Chat rules, tested against a real local Supabase, Realtime included: live
- * messages reach the buyer and the seller and nobody else, a chat can pass 20
- * messages, and the speed limit holds.
+ * messages, unread counts and alerts reach the right person and nobody else, a
+ * chat can pass 20 messages, and the speed limit holds.
  *
  * Start one with `supabase start` in an empty folder, apply schema.sql and every
  * migration to it, then set TEST_SUPABASE_URL, TEST_SUPABASE_ANON_KEY and
@@ -180,4 +180,96 @@ test("still 10 new requests a day", async () => {
   const [seller, buyer] = await Promise.all([signUp(), signUp()]);
   for (let i = 0; i < 10; i++) await createChat(seller, buyer);
   await assert.rejects(createChat(seller, buyer), /request limit reached/);
+});
+
+const unread = async (user) =>
+  Object.fromEntries((await rpc(user, "unread_counts")).map((r) => [r.request_id, r.unread]));
+
+const markRead = (user, requestId, messageId) =>
+  rpc(user, "mark_request_read", { p_request_id: requestId, p_message_id: messageId });
+
+const saveDevice = (user, endpoint) =>
+  rpc(user, "save_push_subscription", { p_endpoint: endpoint, p_p256dh: "key", p_auth: "auth" });
+
+const newEndpoint = () => `https://fcm.googleapis.com/fcm/send/${randomUUID()}`;
+
+/** Run as the database owner: signed-in users can't call push_targets(). */
+async function alertedDevices(messageId) {
+  const { rows } = await db.query("select endpoint from push_targets($1)", [messageId]);
+  return rows.map((r) => r.endpoint).sort();
+}
+
+test("unread counts cover the other person's messages, up to the last one seen", async () => {
+  const [seller, buyer, stranger] = await Promise.all([signUp(), signUp(), signUp()]);
+  const chat = await createChat(seller, buyer);
+  const first = await send(buyer, chat, "one");
+  await send(buyer, chat, "two");
+
+  assert.deepEqual(await unread(seller), { [chat]: 2 });
+  assert.deepEqual(await unread(buyer), {});
+  assert.deepEqual(await unread(stranger), {});
+
+  await markRead(seller, chat, first);
+  assert.deepEqual(await unread(seller), { [chat]: 1 });
+  await assert.rejects(markRead(stranger, chat, first), /not a participant/);
+});
+
+test("an alert goes to the other person's devices, unless they've read the message", async () => {
+  const [seller, buyer, stranger] = await Promise.all([signUp(), signUp(), signUp()]);
+  const chat = await createChat(seller, buyer);
+  const phones = { seller: newEndpoint(), laptop: newEndpoint(), buyer: newEndpoint() };
+  await saveDevice(seller, phones.seller);
+  await saveDevice(seller, phones.laptop);
+  await saveDevice(buyer, phones.buyer);
+  await saveDevice(stranger, newEndpoint());
+
+  const message = await send(buyer, chat, "hi");
+  assert.deepEqual(await alertedDevices(message), [phones.seller, phones.laptop].sort());
+  await markRead(seller, chat, message);
+  assert.deepEqual(await alertedDevices(message), []);
+
+  const reply = await send(seller, chat, "hello");
+  assert.deepEqual(await alertedDevices(reply), [phones.buyer]);
+});
+
+test("a shared browser alerts only the student signed in last", async () => {
+  const [seller, buyer, roommate] = await Promise.all([signUp(), signUp(), signUp()]);
+  const chat = await createChat(seller, buyer);
+  const browser = newEndpoint();
+  await saveDevice(seller, browser);
+  await saveDevice(roommate, browser);
+  assert.deepEqual(await alertedDevices(await send(buyer, chat, "hi")), []);
+
+  // Someone else's device can't be removed.
+  await rpc(seller, "delete_push_subscription", { p_endpoint: browser });
+  const { rowCount } = await db.query("select 1 from push_subscriptions where endpoint = $1", [
+    browser,
+  ]);
+  assert.equal(rowCount, 1);
+});
+
+test("each student keeps their 10 newest devices", async () => {
+  const user = await signUp();
+  const endpoints = Array.from({ length: 12 }, newEndpoint);
+  for (const endpoint of endpoints) await saveDevice(user, endpoint);
+  const { rows } = await db.query("select endpoint from push_subscriptions where user_id = $1", [
+    user.id,
+  ]);
+  assert.deepEqual(rows.map((r) => r.endpoint).sort(), endpoints.slice(2).sort());
+});
+
+test("signed-in and signed-out visitors can't reach read marks or push addresses", async () => {
+  const [seller, buyer] = await Promise.all([signUp(), signUp()]);
+  const chat = await createChat(seller, buyer);
+  const message = await send(buyer, chat, "hi");
+  await saveDevice(seller, newEndpoint());
+  await markRead(seller, chat, message);
+  for (const client of [buyer.client, seller.client, connect()]) {
+    for (const table of ["request_reads", "push_subscriptions"]) {
+      assert.match((await client.from(table).select("*")).error?.message ?? "", /permission denied/);
+    }
+    const { error } = await client.rpc("push_targets", { p_message_id: message });
+    assert.match(error?.message ?? "", /permission denied/);
+  }
+  assert.match((await connect().rpc("unread_counts")).error?.message ?? "", /permission denied/);
 });

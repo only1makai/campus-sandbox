@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import UnreadBadge from "@/components/UnreadBadge";
+import { useUnread } from "@/components/UnreadProvider";
 import { usePathname } from "next/navigation";
 import { Radar, Store, Tag, MessageSquare, User } from "lucide-react";
 
 /** Bottom tab bar for mobile — the Sidebar is desktop-only (md+). */
 export default function MobileNav({ youHref }: { youHref: string }) {
   const pathname = usePathname();
+  const { unread } = useUnread();
 
   const items = [
     { href: "/", label: "Beta Board", icon: Radar, match: (p: string) => p === "/" },
@@ -34,7 +37,12 @@ export default function MobileNav({ youHref }: { youHref: string }) {
               active ? "text-ink" : "text-text-faint"
             }`}
           >
-            <Icon size={20} />
+            <span className="relative">
+              <Icon size={20} />
+              {it.href === "/requests" && (
+                <UnreadBadge count={unread} className="absolute -top-2 left-3" />
+              )}
+            </span>
             {it.label}
           </Link>
         );

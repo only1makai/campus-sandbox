@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react";
 import type { CurrentUser } from "@/types";
 import { signOutAction } from "@/app/actions/auth";
 import { FILL } from "@/lib/colors";
+import { turnOffAlerts } from "@/lib/push-client";
 
 /**
  * Header account trigger + dropdown (touch + desktop). The trigger itself only
@@ -83,7 +84,12 @@ export default function AccountMenu({ user }: { user: CurrentUser }) {
           <Link href="/settings/profile" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
             Settings
           </Link>
-          <form action={signOutAction}>
+          <form
+            action={async () => {
+              await turnOffAlerts();
+              await signOutAction();
+            }}
+          >
             <button type="submit" role="menuitem" className={`${itemClass} text-tomato`}>
               Sign out
             </button>

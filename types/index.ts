@@ -155,6 +155,8 @@ export interface RequestSummary {
   status: RequestStatus;
   lastActivityAt: string;
   messageCount: number;
+  /** messages from the other person the viewer hasn't seen */
+  unread: number;
 }
 
 export interface RequestMessage {

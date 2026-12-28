@@ -108,6 +108,20 @@ export type RequestMessageRow = {
   created_at: string;
 };
 
+export type PushSubscriptionRow = {
+  endpoint: string;
+  user_id: string;
+  p256dh: string;
+  auth: string;
+  created_at: string;
+};
+
+export type PushTargetRow = Pick<PushSubscriptionRow, "endpoint" | "p256dh" | "auth"> & {
+  request_id: string;
+  sender_name: string;
+  post_title: string;
+};
+
 /** request_id has no FK — a rating outlives its (ephemeral) request. */
 export type SellerRatingRow = {
   id: string;
@@ -177,6 +191,12 @@ export type Database = {
         Insert: Partial<RequestMessageRow> &
           Pick<RequestMessageRow, "request_id" | "sender_id" | "body">;
         Update: Partial<RequestMessageRow>;
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: PushSubscriptionRow;
+        Insert: Omit<PushSubscriptionRow, "created_at"> & { created_at?: string };
+        Update: Partial<PushSubscriptionRow>;
         Relationships: [];
       };
       seller_ratings: {
@@ -275,6 +295,21 @@ export type Database = {
       };
       create_request: { Args: { p_post_id: string }; Returns: string };
       send_request_message: { Args: { p_request_id: string; p_body: string }; Returns: string };
+      mark_request_read: {
+        Args: { p_request_id: string; p_message_id: string };
+        Returns: undefined;
+      };
+      unread_counts: {
+        Args: Record<string, never>;
+        Returns: { request_id: string; unread: number }[];
+      };
+      save_push_subscription: {
+        Args: { p_endpoint: string; p_p256dh: string; p_auth: string };
+        Returns: undefined;
+      };
+      delete_push_subscription: { Args: { p_endpoint: string }; Returns: undefined };
+      /** service role only */
+      push_targets: { Args: { p_message_id: string }; Returns: PushTargetRow[] };
       update_request_status: {
         Args: { p_request_id: string; p_status: string };
         Returns: undefined;
