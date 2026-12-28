@@ -2,6 +2,7 @@
  *  re-exported here so existing Sandbox imports keep working. */
 export type { CurrentUser, Profile, Reputation, SupportingColor } from "../lib/identity/types";
 import type { Profile, SupportingColor } from "../lib/identity/types";
+import type { ReportReason } from "../lib/reports";
 
 export type Platform = "ios" | "web";
 
@@ -49,7 +50,8 @@ export interface AppPost extends PostBase {
   changelog?: string | null;
 }
 
-export type ShopStatus = "in_stock" | "made_to_order" | "sold_out";
+/** "withdrawn": the seller took it down and can put it back (migration 031). */
+export type ShopStatus = "in_stock" | "made_to_order" | "sold_out" | "withdrawn";
 
 /** Marketplace ('shop') — recurring student sellers (the Makers Market).
  *  Reviews and the verified-karma boost apply to this category ONLY. */
@@ -77,7 +79,7 @@ export interface ShopPost extends PostBase {
   shopHeroUrl?: string | null;
 }
 
-export type ThriftStatus = "available" | "sold" | "expired";
+export type ThriftStatus = "available" | "sold" | "expired" | "withdrawn";
 
 /** Thrift — one-time used-goods sales (move-out items, a used fridge). No
  *  reviews, no boost: feed ordering is newest-first, full stop. Auto-expires
@@ -85,12 +87,13 @@ export type ThriftStatus = "available" | "sold" | "expired";
 export interface ThriftPost extends PostBase {
   type: "thrift";
   priceCents: number;
-  /** first tag doubles as the category */
-  category: string;
+  /** first tag doubles as the category; null when the seller didn't pick one */
+  category: string | null;
   status: ThriftStatus;
   statusLabel: string;
   bannerColor: SupportingColor;
-  locationLabel: string;
+  /** null when the seller didn't name a pickup spot */
+  locationLabel: string | null;
   tags: string[];
   /** end of the 21-day listing window; the feed hides listings past this */
   expiresAt?: string | null;
@@ -142,6 +145,15 @@ export interface RequestPostRef {
   id: string;
   title: string;
   type: PostCategory;
+  /** a thrift listing's own state: the item can be gone while a chat is open */
+  sold: boolean;
+  category: string | null;
+}
+
+/** Someone who messaged about a listing, for the seller's Sold picker. */
+export interface Buyer {
+  requestId: string;
+  profile: Profile;
 }
 
 /** One row in the /requests inbox (the viewer's own threads). */
@@ -154,12 +166,16 @@ export interface RequestSummary {
   status: RequestStatus;
   lastActivityAt: string;
   messageCount: number;
+  /** messages from the other person the viewer hasn't seen */
+  unread: number;
 }
 
 export interface RequestMessage {
   id: string;
   senderId: string;
   body: string;
+  /** "sold" is the note left by mark_sold(), shown as a line, not a bubble */
+  kind: "text" | "sold";
   createdAt: string;
   /** true if the viewer sent it (right-aligned in the thread) */
   mine: boolean;
@@ -200,6 +216,28 @@ export interface RequestThread {
   status: RequestStatus;
   myRole: RequestRole;
   messages: RequestMessage[];
+}
+
+/** What an open chat shows about blocks and reports. */
+export interface ChatSafety {
+  blockedByMe: boolean;
+  /** either person blocked the other */
+  messagingOff: boolean;
+  /** the viewer has a report on this chat that isn't reviewed yet */
+  reportedByMe: boolean;
+}
+
+/** One report waiting for a moderator. */
+export interface OpenReport {
+  id: string;
+  reason: ReportReason;
+  details: string | null;
+  createdAt: string;
+  reporterHandle: string | null;
+  reportedHandle: string | null;
+  post: { id: string; title: string } | null;
+  /** the reported chat; null when a listing or person was reported */
+  messages: { id: string; senderHandle: string; body: string; createdAt: string }[] | null;
 }
 
 export type KarmaAction =

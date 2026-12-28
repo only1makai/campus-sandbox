@@ -53,6 +53,8 @@ export type PostRow = {
   expires_at: string | null;
   /** thrift only: when marked sold (null otherwise); row persists forever */
   sold_at: string | null;
+  /** thrift only: the request that bought it (migration 028); no FK */
+  sold_request_id: string | null;
   /** listing photos; element 0 = card image. ≤3 shop / ≤1 thrift. null on app/legacy */
   image_urls: string[] | null;
   /** thrift only: New/Like new/Good/Used/Well-loved (optional); null otherwise */
@@ -98,6 +100,8 @@ export type RequestRow = {
   status: RequestStatus;
   created_at: string;
   last_activity_at: string;
+  /** who closed it, when it was declined */
+  declined_by: string | null;
 };
 
 export type RequestMessageRow = {
@@ -105,7 +109,22 @@ export type RequestMessageRow = {
   request_id: string;
   sender_id: string;
   body: string;
+  kind: "text" | "sold";
   created_at: string;
+};
+
+export type PushSubscriptionRow = {
+  endpoint: string;
+  user_id: string;
+  p256dh: string;
+  auth: string;
+  created_at: string;
+};
+
+export type PushTargetRow = Pick<PushSubscriptionRow, "endpoint" | "p256dh" | "auth"> & {
+  request_id: string;
+  sender_name: string;
+  post_title: string;
 };
 
 /** request_id has no FK — a rating outlives its (ephemeral) request. */
@@ -136,6 +155,15 @@ export type KarmaLedgerRow = {
   source_post_id: string | null;
   verified: boolean;
   created_at: string;
+};
+
+/** What my_saved_searches() returns. */
+export type SavedSearchRow = {
+  id: string;
+  words: string[];
+  category: string | null;
+  min_cents: number | null;
+  max_cents: number | null;
 };
 
 export type Database = {
@@ -177,6 +205,12 @@ export type Database = {
         Insert: Partial<RequestMessageRow> &
           Pick<RequestMessageRow, "request_id" | "sender_id" | "body">;
         Update: Partial<RequestMessageRow>;
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: PushSubscriptionRow;
+        Insert: Omit<PushSubscriptionRow, "created_at"> & { created_at?: string };
+        Update: Partial<PushSubscriptionRow>;
         Relationships: [];
       };
       seller_ratings: {
@@ -264,8 +298,9 @@ export type Database = {
           p_title: string;
           p_description: string;
           p_price_cents: number;
-          p_category: string;
-          p_location: string;
+          /** thrift may omit category and location (migration 025) */
+          p_category: string | null;
+          p_location: string | null;
           p_banner_color: string;
           p_image_urls?: string[] | null;
           p_condition?: string | null;
@@ -274,11 +309,99 @@ export type Database = {
       };
       create_request: { Args: { p_post_id: string }; Returns: string };
       send_request_message: { Args: { p_request_id: string; p_body: string }; Returns: string };
+      mark_request_read: {
+        Args: { p_request_id: string; p_message_id: string };
+        Returns: undefined;
+      };
+      unread_counts: {
+        Args: Record<string, never>;
+        Returns: { request_id: string; unread: number }[];
+      };
+      save_push_subscription: {
+        Args: { p_endpoint: string; p_p256dh: string; p_auth: string };
+        Returns: undefined;
+      };
+      delete_push_subscription: { Args: { p_endpoint: string }; Returns: undefined };
+      /** service role only */
+      push_targets: { Args: { p_message_id: string }; Returns: PushTargetRow[] };
       update_request_status: {
         Args: { p_request_id: string; p_status: string };
         Returns: undefined;
       };
+      update_listing: {
+        Args: { p_post_id: string; p_title: string; p_description: string; p_price_cents: number };
+        Returns: undefined;
+      };
+      take_down_listing: { Args: { p_post_id: string }; Returns: undefined };
+      renew_listing: { Args: { p_post_id: string }; Returns: undefined };
       update_thrift_status: { Args: { p_post_id: string; p_status: string }; Returns: undefined };
+      save_search: {
+        Args: {
+          p_words: string[];
+          p_category?: string | null;
+          p_min_cents?: number | null;
+          p_max_cents?: number | null;
+        };
+        Returns: string;
+      };
+      my_saved_searches: { Args: Record<string, never>; Returns: SavedSearchRow[] };
+      delete_saved_search: { Args: { p_id: string }; Returns: undefined };
+      saved_search_targets: {
+        Args: { p_post_id: string };
+        Returns: (Omit<SavedSearchRow, "id"> & {
+          search_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+        })[];
+      };
+      block_user: { Args: { p_user_id: string }; Returns: undefined };
+      unblock_user: { Args: { p_user_id: string }; Returns: undefined };
+      my_blocks: {
+        Args: Record<string, never>;
+        Returns: { user_id: string; handle: string; display_name: string }[];
+      };
+      chat_safety: {
+        Args: { p_request_id: string };
+        Returns: { blocked_by_me: boolean; messaging_off: boolean; reported_by_me: boolean }[];
+      };
+      create_report: {
+        Args: {
+          p_reason: string;
+          p_details?: string | null;
+          p_request_id?: string | null;
+          p_post_id?: string | null;
+          p_user_id?: string | null;
+        };
+        Returns: string;
+      };
+      /** null unless the caller is a moderator */
+      open_report_count: { Args: Record<string, never>; Returns: number | null };
+      open_reports: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          reason: string;
+          details: string | null;
+          created_at: string;
+          reporter_handle: string | null;
+          reported_handle: string | null;
+          post_id: string | null;
+          post_title: string | null;
+          is_chat: boolean;
+        }[];
+      };
+      reported_chat: {
+        Args: { p_report_id: string };
+        Returns: { id: string; sender_handle: string; body: string; created_at: string }[];
+      };
+      resolve_report: { Args: { p_report_id: string }; Returns: undefined };
+      /** service role only */
+      moderator_targets: {
+        Args: Record<string, never>;
+        Returns: Pick<PushSubscriptionRow, "endpoint" | "p256dh" | "auth">[];
+      };
+      mark_sold: { Args: { p_request_id: string }; Returns: string | null };
       rate_seller: { Args: { p_request_id: string; p_stars: number }; Returns: undefined };
       seller_rating_summary: { Args: { p_seller_id: string }; Returns: unknown };
     };

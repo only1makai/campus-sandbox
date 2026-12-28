@@ -1,7 +1,4 @@
-"use client";
-
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { Clock } from "lucide-react";
 import type { SellerRating, ThriftPost } from "@/types";
 import MakerCard from "@/components/MakerCard";
@@ -23,18 +20,6 @@ export default function ThriftFeed({
   isAuthed: boolean;
   currentUserId?: string;
 }) {
-  const query = (useSearchParams().get("q") ?? "").trim().toLowerCase();
-
-  // Filter only — never re-sort (order is fixed newest-first from the query).
-  const visible = listings.filter(
-    (p) =>
-      !query ||
-      p.title.toLowerCase().includes(query) ||
-      p.description.toLowerCase().includes(query) ||
-      p.author.handle.toLowerCase().includes(query) ||
-      p.author.displayName.toLowerCase().includes(query),
-  );
-
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12">
       <h1 className="font-display text-display text-ink">Thrift</h1>
@@ -64,22 +49,17 @@ export default function ThriftFeed({
           </Link>
         </div>
       ) : (
-        <>
-          {visible.length === 0 && (
-            <p className="mt-8 text-body text-text-faint">No finds match “{query}”.</p>
-          )}
-          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {visible.map((product) => (
-              <MakerCard
-                key={product.id}
-                product={product}
-                isAuthed={isAuthed}
-                currentUserId={currentUserId}
-                rating={ratings[product.author.id]}
-              />
-            ))}
-          </div>
-        </>
+        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {listings.map((product) => (
+            <MakerCard
+              key={product.id}
+              product={product}
+              isAuthed={isAuthed}
+              currentUserId={currentUserId}
+              rating={ratings[product.author.id]}
+            />
+          ))}
+        </div>
       )}
     </main>
   );

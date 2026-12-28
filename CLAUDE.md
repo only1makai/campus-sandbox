@@ -58,13 +58,15 @@ product (CAL-Links) will both read it. Keep it generic:
 - **Posts are never deleted.** No cron/job/RPC deletes a `posts` row anywhere. Sold thrift
   posts especially are permanent sales history — only their public feed visibility is
   time-limited (24h after `sold_at`). If a deletion path is ever added, sold posts must be
-  exempt. (Requests/messages ARE cron-deleted; that's the deliberate exception — see COMMERCE.md.)
+  exempt. To take a post down, set `status = 'hidden'`: `lib/queries.ts` leaves it out of every
+  page and the row stays. (Requests/messages ARE cron-deleted; that's the deliberate exception — see COMMERCE.md.)
 
 ## Security conventions
 - NEVER print secret values (service_role key, DB password, anon key) in chat or output —
   names only when reporting on env vars.
-- `.env.local` holds exactly 4 vars: `NEXT_PUBLIC_SUPABASE_URL`,
-  `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`. Never commit
+- `.env.local` holds exactly 6 vars: `NEXT_PUBLIC_SUPABASE_URL`,
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`,
+  `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (chat alerts). Never commit
   it. `.env.local.example` is the safe-to-commit placeholder template — keep it in sync when
   vars change.
 - `lib/supabase.ts` and the server client are guarded with `import "server-only"` — preserve
@@ -72,8 +74,9 @@ product (CAL-Links) will both read it. Keep it generic:
 - If a task needs a real credential, secret, or dashboard action I haven't provided — STOP
   and ask. Never invent a placeholder value and pretend it works.
 - Auth deep-link redirects (`?next=`) MUST pass through `lib/redirect.ts` `safeInternalPath`:
-  internal paths only, allowlisted prefixes (`/`, `/market`, `/ships`, `/upvoted`, `/u/`),
-  rejecting `//`, `\`, `:`/protocol, and unknown paths → `/`. Never loosen this.
+  internal paths only, allowlisted prefixes (`/`, `/market`, `/thrift`, `/sell`, `/ships`,
+  `/upvoted`, `/u/`) plus listing and request pages by exact shape (`/p/<uuid>`, `/requests`,
+  `/requests/<uuid>`; owner-approved 2026-12-26), rejecting `//`, `\`, `:`/protocol, and unknown paths → `/`. Never loosen this.
 
 ## Workflow conventions
 - MVP quality by default. No gold-plating, no speculative features, no auth flows beyond

@@ -1,6 +1,7 @@
 import Header from "@/components/Header";
 import Sidebar from "@/components/Sidebar";
 import MobileNav from "@/components/MobileNav";
+import UnreadProvider from "@/components/UnreadProvider";
 import { getCurrentUser } from "@/lib/identity";
 
 /**
@@ -16,7 +17,7 @@ export default async function AppLayout({
   const youHref = user?.profile ? `/u/${user.profile.handle}` : "/login";
 
   return (
-    <>
+    <UnreadProvider enabled={user !== null}>
       <Header user={user} />
       <div className="flex min-h-0 flex-1">
         <Sidebar user={user} />
@@ -25,6 +26,6 @@ export default async function AppLayout({
       <MobileNav youHref={youHref} />
       {/* intercepted listing-detail overlay (empty via @modal/default.tsx otherwise) */}
       {modal}
-    </>
+    </UnreadProvider>
   );
 }

@@ -22,8 +22,7 @@ export default function ErrorBoundary({
           The sandbox slipped
         </h1>
         <p className="mt-2 text-body text-text-secondary">
-          Something went wrong talking to the database. If you run this app,
-          check the server logs and your <code>.env.local</code> values.
+          Something went wrong on our side. Give it another go in a moment.
         </p>
         {error.digest && (
           <p className="mt-1 text-meta text-text-faint">error digest: {error.digest}</p>

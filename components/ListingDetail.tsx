@@ -10,6 +10,10 @@ import RequestButton from "@/components/RequestButton";
 import MarkSoldButton from "@/components/MarkSoldButton";
 import TesterActions from "@/components/TesterActions";
 import ShareButton from "@/components/ShareButton";
+import SafetyActions from "@/components/SafetyActions";
+import TestFirstNote from "@/components/TestFirstNote";
+import { isForSale } from "@/lib/listing";
+import { shouldTestFirst } from "@/lib/meetup";
 
 /**
  * The universal detail shell — one content layout for all three post types,
@@ -43,7 +47,7 @@ export default function ListingDetail({ data }: { data: ListingDetailData }) {
         </div>
 
         {/* meta row */}
-        <div className="flex flex-wrap items-center gap-2 text-meta text-text-secondary">
+        <div className="flex flex-wrap items-center gap-2 text-meta text-text-secondary empty:hidden">
           {post.type === "app" ? (
             <>
               <span className="flex items-center gap-1 rounded-full border border-ink bg-card px-2.5 py-0.5 text-ink">
@@ -56,22 +60,28 @@ export default function ListingDetail({ data }: { data: ListingDetailData }) {
             </>
           ) : (
             <>
-              <span className="rounded-full border border-ink bg-cream px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink">
-                {post.category}
-              </span>
+              {post.category && (
+                <span className="rounded-full border border-ink bg-cream px-2.5 py-0.5 font-semibold uppercase tracking-wide text-ink">
+                  {post.category}
+                </span>
+              )}
               {post.type === "thrift" && <ConditionBadge condition={post.condition} />}
               {post.type === "thrift" && post.status === "sold" && (
                 <span className="rounded-full bg-ink px-2.5 py-0.5 font-semibold text-paper">Sold</span>
               )}
-              <span className="flex items-center gap-1">
-                <MapPin size={13} /> {post.locationLabel}
-              </span>
+              {post.locationLabel && (
+                <span className="flex items-center gap-1">
+                  <MapPin size={13} /> {post.locationLabel}
+                </span>
+              )}
             </>
           )}
         </div>
 
         {/* full, uncapped description */}
-        <p className="whitespace-pre-wrap text-body text-ink">{post.description}</p>
+        {post.description && (
+          <p className="whitespace-pre-wrap text-body text-ink">{post.description}</p>
+        )}
 
         <hr className="border-border-soft" />
 
@@ -102,8 +112,33 @@ export default function ListingDetail({ data }: { data: ListingDetailData }) {
           )}
         </div>
 
+        {post.type === "thrift" &&
+          isForSale(post) &&
+          !isOwn &&
+          !post.isDemo &&
+          shouldTestFirst(post) && <TestFirstNote />}
+
         {/* one primary action */}
         <div>{renderAction()}</div>
+
+        {isOwn && post.type !== "app" && post.status !== "sold" && (
+          <Link
+            href={`/studio/${post.id}`}
+            className="self-start text-meta font-semibold text-link-blue hover:underline"
+          >
+            Edit or take down
+          </Link>
+        )}
+
+        {currentUserId && !isOwn && !post.isDemo && (
+          <SafetyActions
+            target={{ postId: post.id }}
+            person={{
+              id: post.author.id,
+              name: post.author.displayName?.trim() || `@${post.author.handle}`,
+            }}
+          />
+        )}
       </div>
     </div>
   );
@@ -139,6 +174,7 @@ export default function ListingDetail({ data }: { data: ListingDetailData }) {
     if (post.type === "thrift" && post.status === "sold") return actionNote("No longer available");
     if (isOwn && post.type === "thrift") return <MarkSoldButton postId={post.id} />;
     if (isOwn && post.type === "shop") return actionNote("Your listing");
+    if (!isForSale(post)) return actionNote("No longer available");
     return <RequestButton postId={post.id} />;
   }
 

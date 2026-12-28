@@ -9,6 +9,7 @@ import {
   fetchShopIdentity,
   fetchStudioSummary,
 } from "@/lib/queries";
+import { isForSale } from "@/lib/listing";
 import type { Post, ThriftPost } from "@/types";
 import ActivityChart from "@/components/ActivityChart";
 import ReplyBox from "@/components/ReplyBox";
@@ -23,6 +24,8 @@ function boostDaysLeft(post: Post): number | null {
   return ms > 0 ? Math.ceil(ms / 86_400_000) : null;
 }
 
+const TAKEN_DOWN = { label: "Taken down", cls: "bg-border-soft text-text-secondary" };
+
 function chips(post: Post): { label: string; cls: string }[] {
   const out: { label: string; cls: string }[] = [];
   const boost = boostDaysLeft(post);
@@ -33,12 +36,15 @@ function chips(post: Post): { label: string; cls: string }[] {
       out.push({ label: `Needs ${post.testerGoal - post.testerCount} testers`, cls: "bg-cream text-ink border-2 border-ink" });
     }
   } else if (post.type === "thrift") {
-    if (post.status === "sold") out.push({ label: "Sold", cls: "bg-ink text-paper" });
-    else if (post.status === "expired") out.push({ label: "Expired", cls: "bg-border-soft text-text-secondary" });
+    if (post.status === "withdrawn") out.push(TAKEN_DOWN);
+    else if (post.status === "sold") out.push({ label: "Sold", cls: "bg-ink text-paper" });
+    else if (!isForSale(post)) out.push({ label: "Expired", cls: "bg-border-soft text-text-secondary" });
     else if (post.expiresAt) {
       const d = Math.max(0, Math.ceil((Date.parse(post.expiresAt) - Date.now()) / 86_400_000));
       out.push({ label: `${d}d left`, cls: "bg-cream text-ink border-2 border-ink" });
     }
+  } else if (post.status === "withdrawn") {
+    out.push(TAKEN_DOWN);
   } else {
     out.push({ label: post.statusLabel || "In stock", cls: "bg-live-green text-white" });
   }
@@ -51,7 +57,7 @@ export default async function StudioPage() {
 
   const [summary, ships, requests, feedback, shopIdentity] = await Promise.all([
     fetchStudioSummary(),
-    fetchPostsByAuthor(user.id),
+    fetchPostsByAuthor(user.id, { withdrawn: true }),
     fetchMyRequests(user.id),
     fetchMakerFeedback(user.id),
     fetchShopIdentity(user.id),
@@ -175,7 +181,8 @@ export default async function StudioPage() {
                 <div className="min-w-0">
                   <p className="truncate font-display text-card-title text-ink">{post.title}</p>
                   <p className="mt-0.5 text-meta text-text-secondary">
-                    ${(post.priceCents / 100).toFixed(post.priceCents % 100 ? 2 : 0)} · {post.category}
+                    ${(post.priceCents / 100).toFixed(post.priceCents % 100 ? 2 : 0)}
+                    {post.category && ` · ${post.category}`}
                     {post.soldAt && ` · sold ${new Date(post.soldAt).toLocaleDateString()}`}
                   </p>
                 </div>

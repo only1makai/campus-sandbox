@@ -59,8 +59,9 @@ Plan for `only1makai/campus-sandbox`, from the current state to done. Read `CLAU
 - [ ] **2.2 `[agent]` `.env.example` with variable names only.**
   - Acceptance: every env var the code reads is listed, with grep output as evidence. All values blank or obvious placeholders. No real hostnames or project refs.
 
-- [ ] **2.3 `[agent]` `[blocked: Q5]` Hide the test listing via a status, no delete path (migration `023`).** The listing is "Makai Test Kicks — Air Slugs": type `shop`, status `in_stock`, author `@him`, created 2026-07-14. `fetchShopPosts()` has no status filter today.
-  - Acceptance: additive migration adds `'hidden'` to the `posts` status `CHECK`. `fetchShopPosts()` excludes `hidden`. No `DELETE`, no new column, no `is_demo`. The one-row `UPDATE` appears as a clearly labeled snippet in the PR for the owner to run, not executed. The "posts are never deleted" invariant text is updated only to mention the hidden status.
+- [x] **2.3 `[agent]` Hide the test listing via a status, no delete path.** The listing is "Makai Test Kicks — Air Slugs": type `shop`, status `in_stock`, created 2026-07-14.
+  - `lib/queries.ts` leaves `status = 'hidden'` out of every listing query. No migration: `posts.status` has no `CHECK` constraint, so it already accepts the value. `023` is unused.
+- [ ] **2.3b `[owner]` Run the one-row `UPDATE`** from the 2.3 pull request in the Supabase SQL editor.
 
 - [ ] **2.4 `[owner]` Decide on a license (Q8).** The agent adds nothing until told.
 
@@ -71,7 +72,7 @@ Plan for `only1makai/campus-sandbox`, from the current state to done. Read `CLAU
 - [ ] **3.1 `[agent]` Reconcile the repo's existing `CLAUDE.md` with `CLAUDE-CampusSandbox.md`.**
   - Acceptance: a PR comment lists every conflict between the two. No silent overwrite. Owner picks the winners.
 
-- [ ] **3.2 `[agent]` Rewrite `README.md` as a case study.**
+- [x] **3.2 `[agent]` Rewrite `README.md` as a case study.**
   - Acceptance: replaces the create-next-app boilerplate. Sections are problem, who it's for, decisions, tradeoffs, and what I'd change. It leads with trust & safety. It tells the ranking-manipulation exploit and the 30-day ceiling accurately, citing the migration or file. Every claim traces to code, and no number appears that wasn't owner-supplied or queried. Plain voice, no filler. Marked as a draft for the owner's voice edit.
 
 - [ ] **3.3 `[agent]` Verify the README's run instructions from a clean clone.**

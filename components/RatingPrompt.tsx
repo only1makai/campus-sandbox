@@ -4,10 +4,11 @@ import { useState, useTransition } from "react";
 import { Star } from "lucide-react";
 import { motion } from "framer-motion";
 import { rateSeller } from "@/app/actions/requests";
+import { attempt } from "@/lib/attempt";
 import { tapPress, transitionFast } from "@/lib/motion";
 
 /**
- * One-time buyer rating, shown once a request is fulfilled. `existingRating`
+ * One-time buyer rating, shown once the seller marks it sold. `existingRating`
  * (from fetchMyRating — the self-read policy added in migration 014) lets this
  * render read-only on reload instead of only right after submit; a resubmit
  * attempt would in any case be blocked by the UNIQUE(request_id) constraint,
@@ -15,9 +16,11 @@ import { tapPress, transitionFast } from "@/lib/motion";
  */
 export default function RatingPrompt({
   requestId,
+  sellerName,
   existingRating = null,
 }: {
   requestId: string;
+  sellerName: string;
   existingRating?: number | null;
 }) {
   const [value, setValue] = useState(0);
@@ -32,7 +35,7 @@ export default function RatingPrompt({
     if (value < 1) return;
     setError(null);
     startT(async () => {
-      const result = await rateSeller(requestId, value);
+      const result = await attempt(() => rateSeller(requestId, value));
       if (!result.ok) {
         setError(result.message ?? "Something went wrong.");
         return;
@@ -44,7 +47,7 @@ export default function RatingPrompt({
   if (done !== null) {
     return (
       <div className="rounded-card border-2 border-ink bg-cream p-4">
-        <p className="text-meta font-semibold text-ink">You rated this seller:</p>
+        <p className="text-meta font-semibold text-ink">You rated {sellerName}:<span className="sr-only"> {done} out of 5 stars</span></p>
         <div className="mt-1 flex items-center gap-0.5" aria-hidden>
           {[1, 2, 3, 4, 5].map((n) => (
             <Star
@@ -61,7 +64,7 @@ export default function RatingPrompt({
 
   return (
     <div className="rounded-card border-2 border-ink bg-cream p-4">
-      <p className="text-meta font-semibold text-ink">How was it? Rate the seller.</p>
+      <p className="text-meta font-semibold text-ink">How was it? Rate {sellerName}.</p>
       <div className="mt-2 flex items-center gap-1" role="radiogroup" aria-label="Star rating">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -84,7 +87,7 @@ export default function RatingPrompt({
         ))}
       </div>
       {error && (
-        <p className="mt-2 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
+        <p role="alert" className="mt-2 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
           {error}
         </p>
       )}

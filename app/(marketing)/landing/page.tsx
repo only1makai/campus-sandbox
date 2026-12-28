@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/identity";
 import {
   fetchApps,
   fetchShopPosts,
-  fetchThriftPreview,
+  fetchThriftFeed,
   getSellerRating,
 } from "@/lib/queries";
 
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Campus Sandbox — for verified UCSC students",
-  description: "Student-built apps and student-made goods, from your fellow Slugs.",
+  description: "Buy and sell with other Slugs. Used stuff, handmade goods, and apps to try.",
 };
 
 const CONTACT_EMAIL = "hello@campussandbox.club";
@@ -23,13 +23,13 @@ export default async function LandingPage() {
   const [apps, shop, thrift, user] = await Promise.all([
     fetchApps(),
     fetchShopPosts(),
-    fetchThriftPreview(3),
+    fetchThriftFeed(),
     getCurrentUser(),
   ]);
 
-  // §1 mixes real shop + thrift, capped at 4; render however many exist (no padding).
+  // §1 leads with secondhand, then storefronts, capped at 4 (no padding).
   const shopPreview = shop.slice(0, 3);
-  const market: MarketPost[] = [...shopPreview, ...thrift.slice(0, 2)].slice(0, 4);
+  const market: MarketPost[] = [...thrift.slice(0, 3), ...shopPreview].slice(0, 4);
 
   // Seller star aggregates for the shop cards (anon RPC; display only).
   const ratingEntries = await Promise.all(

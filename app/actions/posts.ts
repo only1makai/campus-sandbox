@@ -1,16 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { toCents } from "@/lib/price";
+import { alertSavedSearches } from "@/lib/push";
 import { supabaseServer } from "@/lib/supabase/server";
 
 /** Same discriminated-union convention as app/actions/karma.ts + requests.ts. */
 export type CreateListingInput = {
   type: "shop" | "thrift";
   title: string;
+  /** description, category and location are optional for thrift, required for shop */
   description: string;
   priceCents: number;
-  category: string;
-  location: string;
+  category: string | null;
+  location: string | null;
   bannerColor: string;
   /** ordered public URLs; element 0 is the card image (≤3 shop / ≤1 thrift) */
   imageUrls?: string[];
@@ -64,6 +68,56 @@ export async function createListing(input: CreateListingInput): Promise<CreateLi
     };
   }
 
+  after(() => alertSavedSearches(data));
+  revalidatePath("/");
   revalidatePath(input.type === "shop" ? "/market" : "/thrift");
   return { ok: true, id: data };
+}
+
+export type ManageResult = { ok: true } | { ok: false; message: string };
+
+/** Runs one of the seller-only functions in migration 031. */
+async function manage(
+  call: (supabase: Awaited<ReturnType<typeof supabaseServer>>) => PromiseLike<{
+    error: { message: string } | null;
+  }>,
+): Promise<ManageResult> {
+  const { error } = await call(await supabaseServer());
+  if (error) return { ok: false, message: manageError(error.message) };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** The limits' own wording is fine to show; anything unexpected isn't. */
+function manageError(message: string): string {
+  if (/must be|can't be changed|only the seller/.test(message)) {
+    return `${message[0].toUpperCase()}${message.slice(1)}.`;
+  }
+  if (/auth required|permission denied/.test(message)) return "Sign in first.";
+  console.warn("[listing] change failed:", message);
+  return "That didn't go through. Try again in a moment.";
+}
+
+export async function updateListing(
+  postId: string,
+  input: { title: string; description: string; price: string },
+): Promise<ManageResult> {
+  const cents = toCents(input.price);
+  if (!Number.isFinite(cents)) return { ok: false, message: "Enter a price, like 40 or 12.50." };
+  return manage((supabase) =>
+    supabase.rpc("update_listing", {
+      p_post_id: postId,
+      p_title: input.title,
+      p_description: input.description,
+      p_price_cents: cents,
+    }),
+  );
+}
+
+export async function takeDownListing(postId: string): Promise<ManageResult> {
+  return manage((supabase) => supabase.rpc("take_down_listing", { p_post_id: postId }));
+}
+
+export async function renewListing(postId: string): Promise<ManageResult> {
+  return manage((supabase) => supabase.rpc("renew_listing", { p_post_id: postId }));
 }

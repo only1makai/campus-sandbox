@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Clock, MessageSquarePlus } from "lucide-react";
 import type { MarketPost, SellerRating } from "@/types";
 import { reviewPost } from "@/app/actions/karma";
+import { attempt } from "@/lib/attempt";
 import BoostBadge from "@/components/BoostBadge";
 import DemoBadge from "@/components/DemoBadge";
 import RequestButton from "@/components/RequestButton";
@@ -72,7 +73,9 @@ export default function MakerCard({
   const daysLeft = isThrift && !isSold ? daysUntil(product.expiresAt) : null;
   const urgent = daysLeft !== null && daysLeft <= 2;
   const price = `$${(product.priceCents / 100).toFixed(product.priceCents % 100 ? 2 : 0)}`;
-  const category = (product.category ?? "goods").toUpperCase();
+  // thrift sellers can skip the category: no chip, and the color block falls back
+  // to the title's initial (same as the detail view)
+  const category = product.category?.toUpperCase() ?? null;
   const cardImage = product.imageUrls?.[0];
   const hasPhoto = !!cardImage;
 
@@ -91,7 +94,7 @@ export default function MakerCard({
   const submitReview = () => {
     setError(null);
     startTransition(async () => {
-      const result = await reviewPost(product.id, body);
+      const result = await attempt(() => reviewPost(product.id, body));
       if (!result.ok) {
         if (result.reason === "auth_required") router.push("/login");
         else setError(result.message ?? "Something went wrong.");
@@ -138,14 +141,20 @@ export default function MakerCard({
           // eslint-disable-next-line @next/next/no-img-element -- Supabase Storage public URL
           <img src={cardImage} alt={product.title} className="absolute inset-0 h-full w-full object-cover" />
         ) : (
-          <span className="text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/60">
-            {category}
+          <span
+            className={
+              category
+                ? "text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/60"
+                : "font-display text-heading uppercase text-ink/60"
+            }
+          >
+            {category ?? product.title[0]}
           </span>
         )}
 
         {/* category chip sits on the photo (top-right; no photo already shows the
             centered label). Clear of the time chip (top-left) and price (bottom). */}
-        {hasPhoto && (
+        {hasPhoto && category && (
           <span className="absolute right-2 top-2 rounded-full border border-ink bg-card/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink">
             {category}
           </span>
@@ -288,11 +297,12 @@ export default function MakerCard({
                     onChange={(e) => setBody(e.target.value)}
                     rows={2}
                     maxLength={280}
+                    aria-label="Review"
                     placeholder="Short and honest — how was the pickup, the goods, the vibe?"
                     className="mt-1 w-full rounded-btn border-2 border-ink bg-cream p-2 text-body text-ink placeholder:text-text-faint focus:bg-card focus:outline-none"
                   />
                   {error && (
-                    <p className="mt-1 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
+                    <p role="alert" className="mt-1 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
                       {error}
                     </p>
                   )}

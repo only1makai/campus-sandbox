@@ -1,7 +1,11 @@
 import type {
   AppPost,
   AppStatus,
+  Buyer,
+  ChatSafety,
   FilterTag,
+  MarketPost,
+  OpenReport,
   Platform,
   Feedback,
   Post,
@@ -26,6 +30,9 @@ import type {
   RequestRow,
   ReviewRow,
 } from "@/types/supabase";
+import type { ReportReason } from "@/lib/reports";
+import type { FullSearch } from "@/lib/search";
+import { isUuid } from "@/lib/listing";
 import { supabaseAnon } from "@/lib/supabase";
 import { supabaseServer } from "@/lib/supabase/server";
 import { toProfile } from "@/lib/identity";
@@ -38,6 +45,15 @@ function envMissing(): boolean {
   }
   return false;
 }
+
+/**
+ * Leaves hidden listings out. Posts are never deleted, so a listing that must
+ * come down gets status 'hidden'. Rows with no status stay in: a plain
+ * `status <> 'hidden'` would drop them.
+ */
+const NOT_HIDDEN = "status.is.null,status.neq.hidden";
+/** Public pages also leave out what the seller took down. Only its seller sees it. */
+const LISTED = "status.is.null,status.not.in.(hidden,withdrawn)";
 
 /** Same ordering contract as the live queries: upvotes desc, then recency. */
 function byUpvotesThenRecency<T extends { upvotes: number; createdAt: string }>(items: T[]): T[] {
@@ -122,11 +138,11 @@ function toThriftPost(row: PostRow & { author_profile: ProfileRow }): ThriftPost
     createdAt: row.created_at,
     isDemo: row.is_demo ?? false,
     priceCents: row.price_cents ?? 0,
-    category: row.tags?.[0] ?? "goods",
+    category: row.tags?.[0] ?? null,
     status: (row.status ?? "available") as ThriftStatus,
     statusLabel: row.status_label ?? "",
     bannerColor: (row.banner_color ?? "gold") as SupportingColor,
-    locationLabel: row.location_label ?? "on campus",
+    locationLabel: row.location_label,
     tags: row.tags ?? [],
     expiresAt: row.expires_at,
     soldAt: row.sold_at,
@@ -144,7 +160,8 @@ function toPost(row: ShopWithAuthor): Post {
 /**
  * Beta Board feed. Ordering = score (upvotes + capped verified boost) desc,
  * then recency, via the ranked_posts view — the single home of the formula.
- * Cosmetic karma contributes nothing.
+ * Cosmetic karma contributes nothing. Example posts come last whatever their
+ * score, since their votes aren't real.
  */
 export async function fetchApps(): Promise<AppPost[]> {
   if (envMissing()) return byUpvotesThenRecency(appFixtures);
@@ -153,6 +170,8 @@ export async function fetchApps(): Promise<AppPost[]> {
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*)")
     .eq("type", "app")
+    .or(LISTED)
+    .order("is_demo", { ascending: true })
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -173,11 +192,40 @@ export async function fetchShopPosts(): Promise<ShopPost[]> {
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .eq("type", "shop")
+    .or(LISTED)
+    .order("is_demo", { ascending: true })
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(`fetchShopPosts failed: ${error.message}`);
   return (data as unknown as ShopWithAuthor[]).map(toShopPost);
+}
+
+/**
+ * Home feed: every open listing, storefront and secondhand together. NEWEST
+ * FIRST, full stop. It mixes in thrift, which is never ranked, so it queries the
+ * base `posts` table (not ranked_posts) and orders on created_at alone.
+ * Statuses are allowlisted, so sold, expired or any later kind of hidden listing
+ * stays out by default.
+ */
+export async function fetchForSale(): Promise<MarketPost[]> {
+  if (envMissing()) {
+    return [...shopFixtures].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  }
+
+  const { data, error } = await supabaseAnon()
+    .from("posts")
+    .select("*, author_profile:profiles!posts_author_fkey(*)")
+    .or(
+      "and(type.eq.shop,status.in.(in_stock,made_to_order))," +
+        `and(type.eq.thrift,status.eq.available,expires_at.gt.${new Date().toISOString()})`,
+    )
+    .order("created_at", { ascending: false });
+
+  if (error) throw new Error(`fetchForSale failed: ${error.message}`);
+  return (data as unknown as ShopWithAuthor[]).map((row) =>
+    row.type === "thrift" ? toThriftPost(row) : toShopPost(row),
+  );
 }
 
 /**
@@ -198,26 +246,6 @@ export async function fetchThriftPosts(): Promise<ThriftPost[]> {
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(`fetchThriftPosts failed: ${error.message}`);
-  return (data as unknown as (PostRow & { author_profile: ProfileRow })[]).map(toThriftPost);
-}
-
-/**
- * Read-only thrift preview for the public landing page. UNLIKE fetchThriftPosts
- * (the future live feed, which shows only available listings), this deliberately
- * includes sold/expired listings — newest first, capped — so the landing can
- * render the "sold" state. No ranking influence (base `posts`, created_at only).
- */
-export async function fetchThriftPreview(limit = 4): Promise<ThriftPost[]> {
-  if (envMissing()) return [];
-
-  const { data, error } = await supabaseAnon()
-    .from("posts")
-    .select("*, author_profile:profiles!posts_author_fkey(*)")
-    .eq("type", "thrift")
-    .order("created_at", { ascending: false })
-    .limit(limit);
-
-  if (error) throw new Error(`fetchThriftPreview failed: ${error.message}`);
   return (data as unknown as (PostRow & { author_profile: ProfileRow })[]).map(toThriftPost);
 }
 
@@ -252,13 +280,17 @@ export async function fetchThriftFeed(): Promise<ThriftPost[]> {
  * list. Same score-then-recency ordering; boost is only ever non-zero on shop
  * rows (reviews are the only verified-karma path).
  */
-export async function fetchPostsByAuthor(authorId: string): Promise<Post[]> {
+export async function fetchPostsByAuthor(
+  authorId: string,
+  { withdrawn = false } = {},
+): Promise<Post[]> {
   if (envMissing()) return [];
 
   const { data, error } = await supabaseAnon()
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .eq("author", authorId)
+    .or(withdrawn ? NOT_HIDDEN : LISTED)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -267,36 +299,38 @@ export async function fetchPostsByAuthor(authorId: string): Promise<Post[]> {
 }
 
 /**
- * Posts one user has upvoted, for the "Upvoted" personal view. karma_ledger
- * has no anon read surface — only a narrow self-read RLS policy
- * (auth.uid() = actor_id, migration 008) — so this MUST run through the
- * session-scoped server client, not supabaseAnon(), or RLS silently
- * returns zero rows.
+ * Post ids one user has upvoted. karma_ledger has no anon read surface — only a
+ * narrow self-read RLS policy (auth.uid() = actor_id, migration 008) — so this
+ * MUST run through the session-scoped server client, not supabaseAnon(), or RLS
+ * silently returns zero rows. Deduped because the ledger can hold repeat
+ * upvotes from before migration 024.
  */
-export async function fetchUpvotedPosts(actorId: string): Promise<Post[]> {
+export async function fetchUpvotedPostIds(actorId: string): Promise<string[]> {
   if (envMissing()) return [];
 
   const supabase = await supabaseServer();
-  const { data: ledgerRows, error: ledgerError } = await supabase
+  const { data, error } = await supabase
     .from("karma_ledger")
     .select("source_post_id")
     .eq("actor_id", actorId)
     .eq("action", "upvote_received");
-  if (ledgerError) throw new Error(`fetchUpvotedPosts (ledger) failed: ${ledgerError.message}`);
+  if (error) throw new Error(`fetchUpvotedPostIds failed: ${error.message}`);
 
-  const postIds = [
-    ...new Set(
-      (ledgerRows ?? [])
-        .map((r) => r.source_post_id)
-        .filter((id): id is string => id !== null),
-    ),
+  return [
+    ...new Set((data ?? []).map((r) => r.source_post_id).filter((id): id is string => id !== null)),
   ];
+}
+
+/** Posts one user has upvoted, for the "Upvoted" personal view. */
+export async function fetchUpvotedPosts(actorId: string): Promise<Post[]> {
+  const postIds = await fetchUpvotedPostIds(actorId);
   if (postIds.length === 0) return [];
 
   const { data, error } = await supabaseAnon()
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .in("id", postIds)
+    .or(LISTED)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -343,7 +377,9 @@ export async function fetchShopIdentity(profileId: string): Promise<ShopIdentity
   if (envMissing()) return empty;
   const { data, error } = await supabaseAnon()
     .from("profiles")
-    .select("shop_name, shop_tagline, shop_banner_color, shop_hero_url, specialty_tags, accepts_custom, shop_story")
+    .select(
+      "shop_name, shop_tagline, shop_banner_color, shop_hero_url, specialty_tags, accepts_custom, shop_story",
+    )
     .eq("id", profileId)
     .maybeSingle();
   if (error || !data) return empty;
@@ -393,13 +429,19 @@ export async function fetchSellerRatings(
 // not-found.
 
 type RequestListRow = RequestRow & {
-  post: { id: string; title: string; type: string } | null;
+  post: {
+    id: string;
+    title: string;
+    type: string;
+    status: string | null;
+    tags: string[] | null;
+  } | null;
   buyer: ProfileRow | null;
   seller: ProfileRow | null;
   request_messages: { count: number }[];
 };
 
-function toRequestSummary(row: RequestListRow, userId: string): RequestSummary {
+function toRequestSummary(row: RequestListRow, userId: string, unread: number): RequestSummary {
   const role: RequestRole = row.buyer_id === userId ? "buyer" : "seller";
   const counterpartRow = role === "buyer" ? row.seller : row.buyer;
   return {
@@ -408,6 +450,8 @@ function toRequestSummary(row: RequestListRow, userId: string): RequestSummary {
       id: row.post?.id ?? row.post_id,
       title: row.post?.title ?? "(listing removed)",
       type: (row.post?.type ?? "shop") as RequestSummary["post"]["type"],
+      sold: row.post?.status === "sold",
+      category: row.post?.tags?.[0] ?? null,
     },
     // counterpart should always exist (FKs are NOT NULL); fall back defensively.
     counterpart: toProfile(counterpartRow as ProfileRow),
@@ -415,7 +459,21 @@ function toRequestSummary(row: RequestListRow, userId: string): RequestSummary {
     status: row.status,
     lastActivityAt: row.last_activity_at,
     messageCount: row.request_messages?.[0]?.count ?? 0,
+    unread,
   };
+}
+
+/** Unread messages per chat for the signed-in student; chats with none are absent.
+ *  Empty on failure: a missing badge shouldn't take the inbox down with it. */
+export async function fetchUnreadCounts(): Promise<Map<string, number>> {
+  if (envMissing()) return new Map();
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("unread_counts");
+  if (error) {
+    console.warn("[queries] unread_counts failed:", error.message);
+    return new Map();
+  }
+  return new Map(data.map((row) => [row.request_id, row.unread]));
 }
 
 /** The viewer's own request threads (as buyer OR seller), most-recent first. */
@@ -423,16 +481,25 @@ export async function fetchMyRequests(userId: string): Promise<RequestSummary[]>
   if (envMissing()) return [];
 
   const supabase = await supabaseServer();
-  const { data, error } = await supabase
-    .from("requests")
-    .select(
-      "*, post:posts!requests_post_id_fkey(id,title,type), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*), request_messages(count)",
-    )
-    .order("last_activity_at", { ascending: false });
+  const [{ data, error }, unread] = await Promise.all([
+    supabase
+      .from("requests")
+      .select(
+        "*, post:posts!requests_post_id_fkey(id,title,type,status,tags), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*), request_messages(count)",
+      )
+      .order("last_activity_at", { ascending: false }),
+    fetchUnreadCounts(),
+  ]);
 
   if (error) throw new Error(`fetchMyRequests failed: ${error.message}`);
-  return (data as unknown as RequestListRow[]).map((row) => toRequestSummary(row, userId));
+  return (data as unknown as RequestListRow[]).map((row) =>
+    toRequestSummary(row, userId, unread.get(row.id) ?? 0),
+  );
 }
+
+/** Newest messages shown in a chat. Below PostgREST's 1000-row limit, which would
+ *  otherwise drop the newest messages of a long chat without an error. */
+export const CHAT_HISTORY_LIMIT = 500;
 
 /**
  * A single thread the viewer participates in, with its messages. Returns null
@@ -443,13 +510,13 @@ export async function fetchRequestThread(
   requestId: string,
   userId: string,
 ): Promise<RequestThread | null> {
-  if (envMissing()) return null;
+  if (envMissing() || !isUuid(requestId)) return null;
 
   const supabase = await supabaseServer();
   const { data: reqRow, error: reqError } = await supabase
     .from("requests")
     .select(
-      "*, post:posts!requests_post_id_fkey(id,title,type), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*)",
+      "*, post:posts!requests_post_id_fkey(id,title,type,status,tags), buyer:profiles!requests_buyer_id_fkey(*), seller:profiles!requests_seller_id_fkey(*)",
     )
     .eq("id", requestId)
     .maybeSingle();
@@ -463,13 +530,15 @@ export async function fetchRequestThread(
     .from("request_messages")
     .select("*")
     .eq("request_id", requestId)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: false })
+    .limit(CHAT_HISTORY_LIMIT);
   if (msgError) throw new Error(`fetchRequestThread (messages) failed: ${msgError.message}`);
 
-  const messages: RequestMessage[] = (msgRows as RequestMessageRow[]).map((m) => ({
+  const messages: RequestMessage[] = (msgRows as RequestMessageRow[]).reverse().map((m) => ({
     id: m.id,
     senderId: m.sender_id,
     body: m.body,
+    kind: m.kind ?? "text",
     createdAt: m.created_at,
     mine: m.sender_id === userId,
   }));
@@ -480,12 +549,52 @@ export async function fetchRequestThread(
       id: row.post?.id ?? row.post_id,
       title: row.post?.title ?? "(listing removed)",
       type: (row.post?.type ?? "shop") as RequestThread["post"]["type"],
+      sold: row.post?.status === "sold",
+      category: row.post?.tags?.[0] ?? null,
     },
     buyer: toProfile(row.buyer as ProfileRow),
     seller: toProfile(row.seller as ProfileRow),
     status: row.status,
     myRole: row.buyer_id === userId ? "buyer" : "seller",
     messages,
+  };
+}
+
+/**
+ * Who a seller can name when they tap Sold: everyone with an open request on the
+ * listing, most recent first, one row per person. `soldTo` is the name of the
+ * buyer they already picked, if that chat hasn't cleared yet.
+ */
+export async function fetchBuyers(
+  postId: string,
+  sellerId: string,
+): Promise<{ buyers: Buyer[]; soldTo: string | null }> {
+  if (envMissing()) return { buyers: [], soldTo: null };
+
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase
+    .from("requests")
+    .select("id, status, buyer:profiles!requests_buyer_id_fkey(*)")
+    .eq("post_id", postId)
+    .eq("seller_id", sellerId)
+    .in("status", ["open", "fulfilled"])
+    .order("last_activity_at", { ascending: false });
+  if (error) throw new Error(`fetchBuyers failed: ${error.message}`);
+
+  const rows = (
+    data as unknown as { id: string; status: "open" | "fulfilled"; buyer: ProfileRow }[]
+  ).map((row) => ({ requestId: row.id, status: row.status, profile: toProfile(row.buyer) }));
+
+  const seen = new Set<string>();
+  const buyers = rows.filter((row) => {
+    if (row.status !== "open" || seen.has(row.profile.id)) return false;
+    seen.add(row.profile.id);
+    return true;
+  });
+  const sold = rows.find((row) => row.status === "fulfilled")?.profile;
+  return {
+    buyers: buyers.map(({ requestId, profile }) => ({ requestId, profile })),
+    soldTo: sold ? sold.displayName?.trim() || `@${sold.handle}` : null,
   };
 }
 
@@ -512,12 +621,16 @@ export async function fetchMyRating(requestId: string): Promise<number | null> {
 }
 
 /** A single post by id (public ranked_posts read) — for the ship-management page. */
-export async function fetchPostById(id: string): Promise<Post | null> {
-  if (envMissing()) return null;
+export async function fetchPostById(
+  id: string,
+  { withdrawn = false } = {},
+): Promise<Post | null> {
+  if (envMissing() || !isUuid(id)) return null;
   const { data, error } = await supabaseAnon()
     .from("ranked_posts")
     .select("*, author_profile:profiles!posts_author_fkey(*), reviews(count)")
     .eq("id", id)
+    .or(withdrawn ? NOT_HIDDEN : LISTED)
     .maybeSingle();
   if (error) throw new Error(`fetchPostById failed: ${error.message}`);
   if (!data) return null;
@@ -594,4 +707,87 @@ export async function fetchJoinedPostIds(userId: string): Promise<string[]> {
   const { data, error } = await supabase.from("testers").select("post_id").eq("user_id", userId);
   if (error) throw new Error(`fetchJoinedPostIds failed: ${error.message}`);
   return (data ?? []).map((r) => r.post_id as string);
+}
+
+/** The viewer's own saved searches, newest first. */
+export async function fetchSavedSearches(): Promise<(FullSearch & { id: string })[]> {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("my_saved_searches");
+  if (error) throw new Error(`fetchSavedSearches failed: ${error.message}`);
+  return data.map((s) => ({
+    id: s.id,
+    words: s.words,
+    category: s.category,
+    minCents: s.min_cents,
+    maxCents: s.max_cents,
+  }));
+}
+
+// --- Blocks and reports (migration 030): internal tables, read through RPCs ---
+
+/** Block and report state for a chat the viewer is in. */
+export async function fetchChatSafety(requestId: string): Promise<ChatSafety> {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("chat_safety", { p_request_id: requestId });
+  if (error) throw new Error(`fetchChatSafety failed: ${error.message}`);
+  const row = data[0];
+  return {
+    blockedByMe: row?.blocked_by_me ?? false,
+    messagingOff: row?.messaging_off ?? false,
+    reportedByMe: row?.reported_by_me ?? false,
+  };
+}
+
+/** People the viewer has blocked, newest first. */
+export async function fetchMyBlocks(): Promise<{ id: string; name: string }[]> {
+  if (envMissing()) return [];
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("my_blocks");
+  if (error) throw new Error(`fetchMyBlocks failed: ${error.message}`);
+  return data.map((b) => ({ id: b.user_id, name: b.display_name.trim() || `@${b.handle}` }));
+}
+
+/** Reports waiting for review, or null when the viewer isn't a moderator. */
+export async function fetchOpenReportCount(): Promise<number | null> {
+  if (envMissing()) return null;
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("open_report_count");
+  if (error) {
+    console.warn("[queries] open_report_count failed:", error.message);
+    return null;
+  }
+  return data;
+}
+
+/** Moderators only: every open report, with the chat when one was reported. */
+export async function fetchOpenReports(): Promise<OpenReport[]> {
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.rpc("open_reports");
+  if (error) throw new Error(`fetchOpenReports failed: ${error.message}`);
+
+  return Promise.all(
+    data.map(async (r) => {
+      let messages: OpenReport["messages"] = null;
+      if (r.is_chat) {
+        const chat = await supabase.rpc("reported_chat", { p_report_id: r.id });
+        if (chat.error) throw new Error(`fetchOpenReports (chat) failed: ${chat.error.message}`);
+        messages = chat.data.map((m) => ({
+          id: m.id,
+          senderHandle: m.sender_handle,
+          body: m.body,
+          createdAt: m.created_at,
+        }));
+      }
+      return {
+        id: r.id,
+        reason: r.reason as ReportReason,
+        details: r.details,
+        createdAt: r.created_at,
+        reporterHandle: r.reporter_handle,
+        reportedHandle: r.reported_handle,
+        post: r.post_id ? { id: r.post_id, title: r.post_title ?? "" } : null,
+        messages,
+      };
+    }),
+  );
 }

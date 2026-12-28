@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Post, SellerRating } from "@/types";
 import { fetchPostById, fetchJoinedPostIds, getSellerRating } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/identity";
@@ -16,8 +17,9 @@ export type ListingDetailData = {
  * Everything the universal detail shell needs for one post, regardless of type.
  * Shared by the bare page (`/p/[id]`) and the intercepted overlay so both entries
  * render identically. Returns null when the post doesn't exist (→ notFound).
+ * Cached per request, because the page and its link preview both need it.
  */
-export async function loadListing(id: string): Promise<ListingDetailData | null> {
+export const loadListing = cache(async (id: string): Promise<ListingDetailData | null> => {
   const post = await fetchPostById(id);
   if (!post) return null;
 
@@ -34,4 +36,4 @@ export async function loadListing(id: string): Promise<ListingDetailData | null>
   }
 
   return { post, isAuthed: !!user, currentUserId, rating, joined };
-}
+});

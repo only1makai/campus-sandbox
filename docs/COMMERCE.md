@@ -47,8 +47,47 @@ seeded makers plus the Session-7 "Loop Threads: Scarf Run" ranking-test post
   *expired*); if a deletion job is ever added, sold posts must be permanently
   exempt. (The older `fetchThriftPosts` accessor, available-only, is not the
   live feed.)
+- **Hidden listings.** `status = 'hidden'` takes any post out of every page,
+  including its own link, for everyone, its author too. The row is kept. There
+  is no button for it: the owner sets it in the database. Migration
+  `032` enforces it there too: only the seller and people already in a chat about
+  it can read the row, and only the owner can bring it back.
 - `ranked_posts` was recreated (DROP+CREATE) so its `select p.*` now also
   surfaces `expires_at`; the score formula is byte-identical to migration `006`.
+
+### Home feed and search
+
+The app opens on `/`, one feed of everything for sale: shop and thrift together,
+**newest first with no sort control**. Because it mixes in thrift, it reads the
+base `posts` table (`fetchForSale`), never `ranked_posts`. Statuses are
+allowlisted, so sold, sold-out and expired listings stay out. The ranked shop
+order still exists, on Storefronts (`/market`) only. Beta Board is at `/beta`.
+
+Search (`lib/search.ts`) covers titles, descriptions, categories, sellers and
+Beta Board apps, and reads prices out of the text, so "PS5 under $300" is one
+search. The limit is inclusive: a $300 listing matches. Search and filters only
+hide listings; they never reorder them. All of it runs in the browser over the
+loaded feed, which Supabase caps at 1,000 rows by default. Move it into the query
+before the feed gets near that.
+
+**Saved searches (migration `029`).** A student saves the search they're looking
+at, and `/saved` lists up to 20 of them. When a listing goes up through
+`createListing`, `alertSavedSearches` in `lib/push.ts` alerts every device whose
+owner has a matching search and has alerts on.
+- **What matches:** words, category and price only. Votes, karma, boosts and
+  ratings are never read, and a match never reorders a feed.
+  `saved_search_targets()` checks category and price in the database, then
+  `matchesWords` checks the words, so the feed and alerts share one word rule.
+- **Two differences from the feed:** an alert reads the listing's title,
+  description and category, but not the seller's name or shop. And a search with a
+  category skips listings that have none, which the feed points out but an alert
+  can't.
+- **One alert per device per listing**, even if several of its searches match.
+  Never to the seller. Only new listings alert, not ones already up.
+- **Private:** `saved_searches` has RLS on with zero policies. Students reach only
+  their own rows, through functions.
+- Alerts use the same switch, keys and iPhone limits as chat alerts, below.
+  Without the keys, searches still save and reopen.
 
 ## B. Request system — ephemeral buyer↔seller contact
 
@@ -59,8 +98,9 @@ Works on **both** shop and thrift posts.
   posts.author), status (open/fulfilled/declined/expired), created_at,
   last_activity_at`. `CHECK (buyer_id <> seller_id)`.
 - `request_messages` — `id, request_id, sender_id, body (1–1000 chars),
-  created_at`. Hard cap **20 messages per request**, enforced by a `BEFORE
-  INSERT` trigger (message #21 is rejected with a clear error).
+  created_at`. **Speed limit: 20 messages per sender per minute**, across all
+  their chats, enforced by a `BEFORE INSERT` trigger (migration `026`, which
+  replaced the original 20-message cap).
 
 **RLS — the critical shape.** Exactly the buyer and the seller can read a
 request and its messages; no other authenticated user. Policies:
@@ -76,9 +116,89 @@ RLS, so the function — not a policy — is the write gate):
 - `create_request(post_id)` — buyer = `auth.uid()`, seller denormalized from
   the post. **Rate limit: max 10 new requests per buyer per rolling 24h.**
 - `send_request_message(request_id, body)` — sender must be a participant;
-  bumps `last_activity_at`; the 20-cap trigger guards the count.
+  bumps `last_activity_at`; the speed-limit trigger guards the rate.
+- `mark_sold(request_id)` — seller only; see "Sold, then rate" below.
 - `update_request_status(request_id, status)` — either participant may set
-  open/fulfilled/declined; `expired` is system-only (cron).
+  open/declined, but **only the seller can set `fulfilled`** (trigger on
+  `requests`, migration `024`), so a buyer can't unlock their own rating;
+  `expired` is system-only (cron).
+
+**Live messages (migration `026`).** The chat no longer has a message counter;
+it says when it clears instead. `request_messages` is in the
+`supabase_realtime` publication, and an open chat (`components/ChatMessages.tsx`)
+listens for its own `INSERT`s. Realtime applies the table's existing `SELECT`
+policy to every insert, so a third account that subscribes receives nothing.
+`scripts/test-live-chat.mjs` checks that against a local Supabase. Two limits:
+- Realtime can't apply RLS to `DELETE` events. When the cron clears a chat, a
+  signed-in listener could see the deleted messages' random ids, and nothing else.
+  Never set `request_messages` to `REPLICA IDENTITY FULL`.
+- Only an open chat holds a connection. The free plan allows 200 at once.
+
+If the connection drops, messages still send and save, and the chat refreshes
+when it reconnects or when the student comes back to it.
+
+**Unread badges and alerts (migration `027`).** `request_reads` records how far
+each person has read in each chat, and `push_subscriptions` holds the address of
+each browser with alerts on. Both have RLS on with zero policies, so signed-in
+users reach them only through functions, and neither person can see whether the
+other has read a message.
+- **Badges:** the nav count comes from `unread_counts()`. It updates on page
+  changes, on returning to the app and once a minute. The inbox updates live.
+- **Alerts:** after a message is saved, `lib/push.ts` waits 4 seconds, then sends
+  a web push to the other person's devices unless they've read it. It uses the
+  service role, because a push address is private. The alert names the sender and
+  the listing, never the message, since a notification would outlive the chat.
+- **Setup:** needs `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
+  `SUPABASE_SERVICE_ROLE_KEY` on the server. Without the first two, chats work
+  and the option to turn on alerts is hidden.
+- **iPhone:** alerts work only after the student adds the site to their Home
+  Screen and opens it from there.
+
+**Sold, then rate (migration `028`).** The seller taps Sold, in the chat or on
+the listing, and picks who bought it. `mark_sold(request_id)` then does three
+things at once: completes that request, marks a thrift listing sold, and leaves a
+note in the chat (`request_messages.kind = 'sold'`). The note travels like any
+message, so the buyer gets it live, as an unread badge or as an alert, and the
+chat asks them for a rating.
+- **One rating per sale.** A thrift listing has one buyer:
+  `posts.sold_request_id` records the request that bought it, and a trigger
+  rejects completing any other. It outlives the chat, like the rating does.
+  Shop listings sell repeatedly, so each completed request is its own sale.
+- **"Someone else"** marks a thrift listing sold with no buyer and no rating. The
+  seller can still name the buyer later, from that buyer's chat.
+- **Limits:** a sale can't be undone in the app, the buyer can rate only until the
+  chat clears, and if the seller never taps Sold the buyer can't rate at all.
+
+**Report and block (migration `030`).** `blocks`, `reports` and `moderators` have
+RLS on with zero policies; everything goes through functions.
+- **Block:** from a chat or a profile. While either person has blocked the other,
+  neither can message or start a chat (triggers on both tables), and no alerts go
+  between them. The other person isn't told, but a chat they share says messages
+  are off, so they can work it out. A block doesn't hide listings, and it doesn't
+  stop a seller marking a sale or a buyer rating it.
+- **Report:** from a chat, a listing or a profile. One tap on a reason, with an
+  optional note. Up to 10 a day per student. In an open chat the buyer can also
+  report that the seller never tapped Sold. That tells a moderator; it doesn't
+  unlock the rating.
+- **Review:** `/reports` lists open reports for anyone in `moderators`, with a
+  count in the nav and an alert if theirs are on. The owner adds that row by
+  hand. Reviewing only closes the report: hiding a listing or suspending an
+  account isn't built.
+- **Privacy exception:** a moderator can read a reported chat, through
+  `reported_chat()` only, until the report is reviewed. The report form says so.
+  The buyer-or-seller read policies are unchanged.
+- **Retention exception:** a chat with an unreviewed report doesn't clear. After
+  review the usual clock applies, so an old one goes at the next hourly run.
+
+**Meetup spots and the test-first reminder.** `lib/meetup.ts` holds a short list
+of campus spots, with the UCSC pages they came from. They're suggestions: a tap
+fills in the pickup location on `/sell`, or a line in the chat's message box, and
+nothing is sent or required. Buyers of electronics and gaming listings see "Meet
+in person and test it before you pay" on the listing and in the chat. If the
+seller picked no category, the title decides.
+
+Quarry Plaza is left out while the Bay Tree Building is closed for renovation.
+Check the list each school year.
 
 ## C. Seller star ratings — profile-level credibility
 
@@ -101,7 +221,8 @@ stars (1–5), created_at`.
 
 | Data | Lifetime |
 |---|---|
-| `requests`, `request_messages` | **Ephemeral.** Hard-deleted by cron. |
+| `requests`, `request_messages` | **Ephemeral.** Hard-deleted by cron, except a chat with an unreviewed report. |
+| `reports` | Kept after the chat clears. Holds the reason and optional note, not the messages. |
 | `seller_ratings` | **Permanent reputation.** Survives its request's deletion. |
 
 The design point: `seller_ratings.request_id` has **no foreign key** to
@@ -121,7 +242,7 @@ no Vercel-cron route needed.
 | Job | Schedule | Action |
 |---|---|---|
 | `thrift-expiry` | `30 * * * *` | `expire_thrift_posts()` — flip lapsed thrift `available → expired` |
-| `request-retention` | `0 * * * *` | `cleanup_expired_requests()` — hard-delete requests (+ cascade messages) that are fulfilled/declined and idle > 48h, **OR** idle > 14 days regardless of status |
+| `request-retention` | `0 * * * *` | `cleanup_expired_requests()` — hard-delete requests (+ cascade messages) that are fulfilled/declined and idle > 48h, **OR** idle > 14 days regardless of status. Skips chats with an unreviewed report (migration `030`) |
 
 ## Guardrails (non-negotiable this session)
 
@@ -144,7 +265,8 @@ through the existing RPCs + new query accessors only.
 | `/thrift` | Thrift feed. **Newest-first, no sort control** (fixed non-interactive pill). Sold = faded + "No longer available"; expired dropped; ≤2-days-left urgent (tomato) chip. Seller stars shown (display-only). | loading skeleton, honest empty ("Nothing in Thrift right now" → Sell), error |
 | `/requests` | The viewer's own threads (buyer∪seller, role-labelled). Auth-gated. | loading, empty, error |
 | `/requests/[id]` | Thread: messages, composer, `n/20` count indicator, status pill, ephemerality note. Seller: mark fulfilled / decline. Buyer (fulfilled): rating prompt. Non-participant → "Request not found" (RLS zero-rows). | not-found/denied, closed/at-cap composer, error |
-| `/sell` | Post-creation picker (shop vs thrift, consequences in copy) → real `SellForm` (Session 13d). Submit → `create_post` RPC → redirect to `/market` or `/thrift`. | field validation inline, rate-limit + generic error |
+| `/saved` | Saved searches: reopen or remove one, and turn on alerts. Auth-gated. | empty, error |
+| `/sell` | Opens on the quick thrift form (photo, price, name; other fields under "Add details"), with a link to the storefront form. Submit → `create_post` RPC → redirect to `/market` or `/thrift`. | field validation inline, rate-limit + generic error |
 
 New accessors (`lib/queries.ts`): `fetchThriftFeed` (available+sold, drops expired), `fetchSellerRatings` (batch), `fetchMyRequests`, `fetchRequestThread`, `fetchMyRating` (all `supabaseServer`, participant/rater-only). Actions (`app/actions/requests.ts`): `startRequest`, `sendMessage`, `setRequestStatus`, `rateSeller`, `markThriftSold`. Shared components: `RatingStars`, `SellerBadge`, `RequestButton`, `MessageComposer`, `RequestActions`, `RequestStatusPill`, `RatingPrompt`, `MarkSoldButton`, `MobileNav`, `FeedSkeleton`.
 
@@ -261,6 +383,20 @@ posts must stay exempt, per CLAUDE.md's data-permanence rule). Noted, not built.
 - **Share link.** The `/p/[id]` detail shell has a copy-link button (both the
   intercepted overlay and the bare direct-link state); no backend.
 
+## F. Three-tap listing (migration 025)
+
+A thrift post needs only a **title and price**; the photo leads the form and is
+encouraged, but not enforced. Description, category, condition and pickup location are
+optional for thrift. Omitted values are stored as `''` / `tags = '{}'` / `null`, and the
+UI renders nothing for them. **No category is ever picked for the seller**, in the form
+or in the database. Shop requirements are unchanged, though its form no longer
+preselects the first category.
+
+Thrift categories are now: furniture, electronics, gaming, textbooks, clothing, kitchen,
+decor, posters, bikes, outdoor gear, tickets, other. Section D's thrift category and
+location rules and section E's thrift description minimum are superseded by this one.
+The 5 posts per 24h limit is unchanged.
+
 ## Demo posts (Session 13e)
 
 `posts.is_demo` flags the seeded placeholder content (backfilled by the 12
@@ -300,8 +436,9 @@ low-risk residual since demo sellers are real `@ucsc.edu` seed accounts.)
 
 - **Photo/image upload for listings** — planned fast-follow (Storage bucket +
   media handling). Listings currently use the category-color-block card.
-- **Edit/delete own posts** — not built. `update_thrift_status` (mark sold) is
-  the only post mutation available; edit/delete is a known follow-up.
+- **Editing photos, category or location** — not built. Sellers can change the name,
+  description and price, take a listing down (`withdrawn`) and renew it (migration `031`).
+  There is no delete: posts are permanent.
 - App-type (`+Ship`/Beta Board) self-serve creation — stays stubbed.
 - Karma linkage for ratings (see guardrail above).
 - Collusion/abuse hardening on requests beyond the 10/24h rate limit.

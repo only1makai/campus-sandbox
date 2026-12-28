@@ -8,6 +8,7 @@ import { ArrowBigUp, Smartphone, Globe } from "lucide-react";
 import type { AppPost, SupportingColor } from "@/types";
 import { logKarma } from "@/lib/karma";
 import { recordCtaClick, upvotePost } from "@/app/actions/karma";
+import { attempt } from "@/lib/attempt";
 import BoostBadge from "@/components/BoostBadge";
 import DemoBadge from "@/components/DemoBadge";
 import TesterActions from "@/components/TesterActions";
@@ -35,6 +36,7 @@ export default function AppCard({
   readOnly = false,
   currentUserId,
   joined = false,
+  initialUpvoted = false,
 }: {
   app: AppPost;
   isAuthed: boolean;
@@ -44,9 +46,11 @@ export default function AppCard({
   currentUserId?: string;
   /** Has the viewer already joined this app's beta as a tester? */
   joined?: boolean;
+  /** Has the viewer already upvoted this app? One upvote per person counts. */
+  initialUpvoted?: boolean;
 }) {
   const router = useRouter();
-  const [upvoted, setUpvoted] = useState(false);
+  const [upvoted, setUpvoted] = useState(initialUpvoted);
   const [count, setCount] = useState(app.upvotes);
   const [stickerKey, setStickerKey] = useState(0);
 
@@ -68,12 +72,15 @@ export default function AppCard({
     setStickerKey((k) => k + 1);
     logKarma("upvote_received", app.id, 1);
     // Persist: +1 upvote + append-only karma_ledger row (never affects ordering).
-    upvotePost(app.id).then((result) => {
+    attempt(() => upvotePost(app.id)).then((result) => {
       if (!result.ok) {
         setUpvoted(false);
         setCount((c) => c - 1);
         if (result.reason === "auth_required") router.push("/login");
         else console.error("[karma] upvote persist failed:", result.message);
+      } else if (result.upvotes !== undefined) {
+        // The server's count wins: a repeat upvote from a stale tab adds nothing.
+        setCount(result.upvotes);
       }
     });
   };
@@ -81,7 +88,7 @@ export default function AppCard({
   const handleCta = () => {
     logKarma("cta_click", app.id, 5);
     // Logged-out clicks still open the app — they just don't record karma.
-    recordCtaClick(app.id).then((result) => {
+    attempt(() => recordCtaClick(app.id)).then((result) => {
       if (!result.ok && result.reason === "error")
         console.error("[karma] cta persist failed:", result.message);
     });
@@ -175,10 +182,13 @@ export default function AppCard({
             >
               {betaFull ? "Beta full — join waitlist" : app.ctaLabel}
             </span>
-            <div className="flex items-center gap-1.5 rounded-btn border-2 border-ink bg-card px-3 py-2 font-sans text-meta font-semibold text-ink shadow-resting">
-              <ArrowBigUp size={16} />
-              {count}
-            </div>
+            {/* an example's votes were seeded, so they aren't shown as real ones */}
+            {!app.isDemo && (
+              <div className="flex items-center gap-1.5 rounded-btn border-2 border-ink bg-card px-3 py-2 font-sans text-meta font-semibold text-ink shadow-resting">
+                <ArrowBigUp size={16} />
+                {count}
+              </div>
+            )}
           </div>
         ) : (
         <div className="relative z-10 mt-3 flex items-start gap-2">
@@ -209,43 +219,45 @@ export default function AppCard({
             />
           )}
 
-          <div className="relative">
-            <motion.button
-              type="button"
-              onClick={handleUpvote}
-              aria-pressed={upvoted}
-              whileTap={tapPress}
-              transition={transitionFast}
-              className={`flex items-center gap-1.5 rounded-btn border-2 border-ink px-3 py-2 font-sans text-meta font-semibold text-ink shadow-resting transition-shadow hover:shadow-elevated ${
-                upvoted ? "bg-gold" : "bg-card hover:bg-cream"
-              }`}
-            >
-              <ArrowBigUp size={16} fill={upvoted ? "#262014" : "none"} />
-              <motion.span
-                key={count}
-                initial={{ scale: 1 }}
-                animate={{ scale: [1, 1.06, 1] }}
+          {!app.isDemo && (
+            <div className="relative">
+              <motion.button
+                type="button"
+                onClick={handleUpvote}
+                aria-pressed={upvoted}
+                whileTap={tapPress}
                 transition={transitionFast}
+                className={`flex items-center gap-1.5 rounded-btn border-2 border-ink px-3 py-2 font-sans text-meta font-semibold text-ink shadow-resting transition-shadow hover:shadow-elevated ${
+                  upvoted ? "bg-gold" : "bg-card hover:bg-cream"
+                }`}
               >
-                {count}
-              </motion.span>
-            </motion.button>
-
-            <AnimatePresence>
-              {stickerKey > 0 && (
+                <ArrowBigUp size={16} fill={upvoted ? "#262014" : "none"} />
                 <motion.span
-                  key={stickerKey}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: [0, 1, 1, 0], y: -30 }}
-                  transition={{ duration: 0.6, ease: "easeOut" }}
-                  onAnimationComplete={() => setStickerKey(0)}
-                  className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-chip border-2 border-ink bg-gold px-2 py-0.5 font-display text-[11px] font-extrabold text-ink shadow-resting"
+                  key={count}
+                  initial={{ scale: 1 }}
+                  animate={{ scale: [1, 1.06, 1] }}
+                  transition={transitionFast}
                 >
-                  +1 karma
+                  {count}
                 </motion.span>
-              )}
-            </AnimatePresence>
-          </div>
+              </motion.button>
+
+              <AnimatePresence>
+                {stickerKey > 0 && (
+                  <motion.span
+                    key={stickerKey}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: [0, 1, 1, 0], y: -30 }}
+                    transition={{ duration: 0.6, ease: "easeOut" }}
+                    onAnimationComplete={() => setStickerKey(0)}
+                    className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-chip border-2 border-ink bg-gold px-2 py-0.5 font-display text-[11px] font-extrabold text-ink shadow-resting"
+                  >
+                    +1 karma
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
         </div>
         )}
       </div>
