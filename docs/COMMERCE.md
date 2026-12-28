@@ -49,8 +49,9 @@ seeded makers plus the Session-7 "Loop Threads: Scarf Run" ranking-test post
   live feed.)
 - **Hidden listings.** `status = 'hidden'` takes any post out of every page,
   including its own link, for everyone, its author too. The row is kept. There
-  is no button for it: the owner sets it in the database. The app does the
-  hiding, so a direct API query can still read the row.
+  is no button for it: the owner sets it in the database. Migration
+  `032` enforces it there too: only the seller and people already in a chat about
+  it can read the row, and only the owner can bring it back.
 - `ranked_posts` was recreated (DROP+CREATE) so its `select p.*` now also
   surfaces `expires_at`; the score formula is byte-identical to migration `006`.
 
