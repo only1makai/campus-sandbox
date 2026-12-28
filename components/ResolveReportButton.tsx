@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { resolveReport } from "@/app/actions/safety";
+import { attempt } from "@/lib/attempt";
 import { useUnread } from "@/components/UnreadProvider";
 
 export default function ResolveReportButton({ id }: { id: string }) {
@@ -15,7 +16,7 @@ export default function ResolveReportButton({ id }: { id: string }) {
         disabled={busy}
         onClick={() =>
           startT(async () => {
-            const result = await resolveReport(id);
+            const result = await attempt(() => resolveReport(id));
             setError(result.ok ? null : result.message);
             refreshUnread();
           })
@@ -24,7 +25,7 @@ export default function ResolveReportButton({ id }: { id: string }) {
       >
         {busy ? "Saving…" : "Mark reviewed"}
       </button>
-      {error && <p className="mt-1 text-meta font-semibold text-tomato">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-meta font-semibold text-tomato">{error}</p>}
     </div>
   );
 }

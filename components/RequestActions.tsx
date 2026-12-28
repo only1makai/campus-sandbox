@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { setRequestStatus } from "@/app/actions/requests";
+import { attempt } from "@/lib/attempt";
 import SoldPicker from "@/components/SoldPicker";
 import { tapPress, transitionFast } from "@/lib/motion";
 import type { Buyer, PostCategory } from "@/types";
@@ -36,7 +37,7 @@ export default function RequestActions({
   const decline = () => {
     setError(null);
     startT(async () => {
-      const result = await setRequestStatus(requestId, "declined");
+      const result = await attempt(() => setRequestStatus(requestId, "declined"));
       if (!result.ok) {
         setError(result.message ?? "Something went wrong.");
         return;
@@ -80,7 +81,7 @@ export default function RequestActions({
         </motion.button>
       </div>
       {error && (
-        <p className="rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
+        <p role="alert" className="rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
           {error}
         </p>
       )}

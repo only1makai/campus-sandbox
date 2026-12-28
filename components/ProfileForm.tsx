@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import type { Profile } from "@/types";
 import { saveProfileAction } from "@/app/actions/profile";
+import { attempt } from "@/lib/attempt";
 import { tapPress, transitionFast } from "@/lib/motion";
 
 const input =
@@ -42,7 +43,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
     setError(null);
     setState("idle");
     startT(async () => {
-      const r = await saveProfileAction({
+      const r = await attempt(() => saveProfileAction({
         displayName,
         bio,
         collegeYear,
@@ -51,7 +52,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
         websiteUrl,
         contactEmail,
         instagramUrl,
-      });
+      }));
       if (!r.ok) {
         setError(r.message ?? "Something went wrong.");
         return;
@@ -104,7 +105,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
       </Field>
 
       {error && (
-        <p className="rounded-chip border-2 border-ink bg-tomato px-3 py-2 text-meta font-semibold text-white">{error}</p>
+        <p role="alert" className="rounded-chip border-2 border-ink bg-tomato px-3 py-2 text-meta font-semibold text-white">{error}</p>
       )}
 
       <div className="flex items-center gap-3">

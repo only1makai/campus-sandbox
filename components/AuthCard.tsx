@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { motion } from "framer-motion";
 import { signInAction, signUpAction } from "@/app/actions/auth";
+import { attempt } from "@/lib/attempt";
 import { fadeUp, tapPress, transitionFast } from "@/lib/motion";
 
 const inputClass =
@@ -34,8 +35,8 @@ export default function AuthCard({
     startTransition(async () => {
       const result =
         mode === "signin"
-          ? await signInAction({ email, password, next })
-          : await signUpAction({ email, password, handle, displayName, next });
+          ? await attempt(() => signInAction({ email, password, next }))
+          : await attempt(() => signUpAction({ email, password, handle, displayName, next }));
       // redirect() throws past this point on success
       if (result && !result.ok) setError(result.error ?? "Something went wrong.");
       else if (result?.confirmationPending) setPendingConfirmation(true);
@@ -129,7 +130,7 @@ export default function AuthCard({
         )}
 
         {error && (
-          <p className="rounded-chip border-2 border-ink bg-tomato px-3 py-2 text-meta font-semibold text-white">
+          <p role="alert" className="rounded-chip border-2 border-ink bg-tomato px-3 py-2 text-meta font-semibold text-white">
             {error}
           </p>
         )}
