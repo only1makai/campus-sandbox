@@ -2,7 +2,13 @@
 
 A marketplace for UC Santa Cruz students, built around one question: how do you know who you're buying from?
 
-**It hasn't launched.** The code on `main` is deployed at [campussandbox.club](https://campussandbox.club), but students aren't using it yet, so this README has no user or sales numbers. The storefronts and apps marked as examples there are sample data.
+**It's in progress and hasn't launched.** The code on `main` is deployed at [campussandbox.club](https://www.campussandbox.club), but it hasn't been opened up to students yet, so this README has no user or sales numbers. The storefronts and apps marked as examples there are sample data.
+
+| Browse everything for sale | Pick who bought it, then they rate you |
+|---|---|
+| <img src="docs/screenshots/marketplace-home-after.png" alt="The marketplace on a phone, with categories, a price filter and two listings" height="420"> | <img src="docs/screenshots/sold-then-rate-after.png" alt="Two phone screens: a seller choosing which person bought a loveseat, and the buyer rating the seller" height="420"> |
+
+*Screens from a local copy with test accounts and made-up listings.*
 
 ## What it does
 
