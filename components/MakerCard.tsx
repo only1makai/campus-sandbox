@@ -296,6 +296,7 @@ export default function MakerCard({
                     onChange={(e) => setBody(e.target.value)}
                     rows={2}
                     maxLength={280}
+                    aria-label="Review"
                     placeholder="Short and honest — how was the pickup, the goods, the vibe?"
                     className="mt-1 w-full rounded-btn border-2 border-ink bg-cream p-2 text-body text-ink placeholder:text-text-faint focus:bg-card focus:outline-none"
                   />

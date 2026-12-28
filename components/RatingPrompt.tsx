@@ -46,7 +46,7 @@ export default function RatingPrompt({
   if (done !== null) {
     return (
       <div className="rounded-card border-2 border-ink bg-cream p-4">
-        <p className="text-meta font-semibold text-ink">You rated {sellerName}:</p>
+        <p className="text-meta font-semibold text-ink">You rated {sellerName}:<span className="sr-only"> {done} out of 5 stars</span></p>
         <div className="mt-1 flex items-center gap-0.5" aria-hidden>
           {[1, 2, 3, 4, 5].map((n) => (
             <Star
