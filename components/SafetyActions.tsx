@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Ban, Flag } from "lucide-react";
 import { sendReport, setBlocked } from "@/app/actions/safety";
+import { attempt } from "@/lib/attempt";
 import { REPORT_REASONS, type ReportReason, type ReportTarget } from "@/lib/reports";
 
 const linkClass =
@@ -51,7 +52,7 @@ export default function SafetyActions({
     if (!reason) return;
     setError(null);
     startT(async () => {
-      const result = await sendReport(target, reason, details);
+      const result = await attempt(() => sendReport(target, reason, details));
       if (!result.ok) return setError(result.message);
       setSent(true);
       setOpen(null);
@@ -64,7 +65,7 @@ export default function SafetyActions({
   const changeBlock = (next: boolean) => {
     setError(null);
     startT(async () => {
-      const result = await setBlocked(person.id, next);
+      const result = await attempt(() => setBlocked(person.id, next));
       if (!result.ok) return setError(result.message);
       setOpen(null);
       router.refresh();
@@ -172,7 +173,7 @@ export default function SafetyActions({
         </p>
       )}
       {error && (
-        <p className="mt-1 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
+        <p role="alert" className="mt-1 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
           {error}
         </p>
       )}

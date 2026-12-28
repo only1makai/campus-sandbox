@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import type { SupportingColor } from "@/types";
 import { uploadAvatarAction } from "@/app/actions/profile";
+import { attempt } from "@/lib/attempt";
 import { downscaleImage } from "@/lib/image";
 
 const FILL: Record<SupportingColor, string> = {
@@ -52,7 +53,7 @@ export default function AvatarUpload({
       const prepared = await downscaleImage(file).catch(() => file);
       const formData = new FormData();
       formData.set("avatar", prepared);
-      const result = await uploadAvatarAction(formData);
+      const result = await attempt(() => uploadAvatarAction(formData));
       setPreview(null);
       if (!result.ok) {
         setError(result.message ?? "Upload failed — try again.");
@@ -110,7 +111,7 @@ export default function AvatarUpload({
           </>
         )}
       </div>
-      {error && <p className="max-w-[9rem] text-[11px] font-semibold text-tomato">{error}</p>}
+      {error && <p role="alert" className="max-w-[9rem] text-[11px] font-semibold text-tomato">{error}</p>}
     </div>
   );
 }

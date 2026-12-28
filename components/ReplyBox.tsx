@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { replyToReview } from "@/app/actions/studio";
+import { attempt } from "@/lib/attempt";
 import { tapPress, transitionFast } from "@/lib/motion";
 
 /** Inline maker reply to a review (one per review). Shows the given reply once set. */
@@ -31,7 +32,7 @@ export default function ReplyBox({
   const submit = () => {
     setError(null);
     startT(async () => {
-      const r = await replyToReview(reviewId, text);
+      const r = await attempt(() => replyToReview(reviewId, text));
       if (!r.ok) {
         setError(r.message ?? "Something went wrong.");
         return;
@@ -64,7 +65,7 @@ export default function ReplyBox({
         className="w-full rounded-btn border-2 border-ink bg-cream p-2 text-body text-ink placeholder:text-text-faint focus:bg-card focus:outline-none"
       />
       {error && (
-        <p className="mt-1 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
+        <p role="alert" className="mt-1 rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
           {error}
         </p>
       )}

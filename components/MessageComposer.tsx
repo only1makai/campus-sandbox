@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { MapPin, SendHorizontal } from "lucide-react";
 import { sendMessage } from "@/app/actions/requests";
+import { attempt } from "@/lib/attempt";
 import MeetupSpots from "@/components/MeetupSpots";
 import { tapPress, transitionFast } from "@/lib/motion";
 
@@ -42,7 +43,7 @@ export default function MessageComposer({
   const submit = () => {
     setError(null);
     startT(async () => {
-      const result = await sendMessage(requestId, body);
+      const result = await attempt(() => sendMessage(requestId, body));
       if (!result.ok) {
         if (result.reason === "auth_required") {
           router.push(`/login?next=/requests/${requestId}`);
@@ -71,7 +72,7 @@ export default function MessageComposer({
       }}
     >
       {error && (
-        <p className="rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
+        <p role="alert" className="rounded-chip border-2 border-ink bg-tomato px-2 py-1 text-meta font-semibold text-white">
           {error}
         </p>
       )}

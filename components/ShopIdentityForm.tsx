@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import type { ShopIdentity, SupportingColor } from "@/types";
 import { saveShopIdentity } from "@/app/actions/studio";
+import { attempt } from "@/lib/attempt";
 import { FILL } from "@/lib/colors";
 import { tapPress, transitionFast } from "@/lib/motion";
 import HeroUploader from "@/components/HeroUploader";
@@ -44,7 +45,7 @@ export default function ShopIdentityForm({ identity }: { identity: ShopIdentity 
     setError(null);
     setState("idle");
     startT(async () => {
-      const r = await saveShopIdentity({
+      const r = await attempt(() => saveShopIdentity({
         shopName: name,
         shopTagline: tagline,
         shopBannerColor: color,
@@ -52,7 +53,7 @@ export default function ShopIdentityForm({ identity }: { identity: ShopIdentity 
         specialtyTags: tags,
         acceptsCustom,
         shopStory: story,
-      });
+      }));
       if (!r.ok) {
         setError(r.message ?? "Something went wrong.");
         return;
@@ -183,7 +184,7 @@ export default function ShopIdentityForm({ identity }: { identity: ShopIdentity 
       </label>
 
       {error && (
-        <p className="rounded-chip border-2 border-ink bg-tomato px-3 py-2 text-meta font-semibold text-white">{error}</p>
+        <p role="alert" className="rounded-chip border-2 border-ink bg-tomato px-3 py-2 text-meta font-semibold text-white">{error}</p>
       )}
       <div className="flex items-center gap-3">
         <motion.button
