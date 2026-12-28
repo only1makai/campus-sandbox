@@ -9,6 +9,8 @@
  */
 
 const FALLBACK = "/";
+/** Stands in for the site's address. Only the path is ever used. */
+const ORIGIN = "http://internal.invalid";
 
 /** Exact match, or a sub-path under these (e.g. "/market/xyz"). */
 const ALLOWED_EXACT_OR_SUBPATH = ["/market", "/thrift", "/sell", "/ships", "/upvoted"];
@@ -53,5 +55,10 @@ export function safeInternalPath(raw: string | null | undefined): string {
   }
 
   if (!isClean(path)) return FALLBACK;
-  return onAllowlist(path) ? path : FALLBACK;
+
+  // Check and return the address the browser will actually open, so what was
+  // checked and what is followed can't differ.
+  const url = new URL(path, ORIGIN);
+  if (url.origin !== ORIGIN || !onAllowlist(url.pathname)) return FALLBACK;
+  return url.pathname + url.search + url.hash;
 }
