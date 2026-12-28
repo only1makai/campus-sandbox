@@ -10,9 +10,9 @@ import { as, createUser, db, testUrl } from "./test-db.mjs";
  */
 async function createPost(author, type = "shop") {
   const { rows } = await db.query(
-    `insert into posts (type, author, title, description)
-     values ($2, $1, 'Test listing', 'Test listing') returning id`,
-    [author, type],
+    `insert into posts (type, author, title, description, status)
+     values ($2, $1, 'Test listing', 'Test listing', $3) returning id`,
+    [author, type, type === "shop" ? "in_stock" : "available"],
   );
   return rows[0].id;
 }
