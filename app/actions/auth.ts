@@ -40,11 +40,20 @@ export async function signUpAction(input: {
     };
   }
 
+  // The signup trigger adds a suffix to a taken handle instead of failing, and
+  // handles are permanent, so say so while they can still pick another.
+  const supabase = await supabaseServer();
+  const { data: taken } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("handle", handle)
+    .maybeSingle();
+  if (taken) return { ok: false, error: `@${handle} is taken. Pick another handle.` };
+
   // Carry the (validated) deep link through the email round-trip via the
   // confirmation URL — a cookie wouldn't survive the click on another device.
   const next = safeInternalPath(input.next);
   const origin = (await headers()).get("origin") ?? "http://localhost:3000";
-  const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signUp({
     email,
     password: input.password,

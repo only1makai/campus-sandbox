@@ -12,11 +12,14 @@ const inputClass =
 export default function AuthCard({
   next,
   contextLine,
+  linkFailed = false,
 }: {
   /** validated deep-link destination to land on after auth */
   next?: string;
   /** contextual sub-heading for the current destination, if known */
   contextLine?: string;
+  /** they came from an email confirmation link that didn't work */
+  linkFailed?: boolean;
 } = {}) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -74,6 +77,13 @@ export default function AuthCard({
           ? "Sign in to upvote and ship."
           : "UCSC students only — your @ucsc.edu email is your student badge."}
       </p>
+
+      {linkFailed && (
+        <p className="mt-3 rounded-btn border-2 border-border-soft bg-cream px-3 py-2 text-meta text-ink">
+          That email link didn&apos;t work. It may be old or already used. If you&apos;ve
+          confirmed before, just sign in.
+        </p>
+      )}
 
       <form
         className="mt-6 flex flex-col gap-3"
